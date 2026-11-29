@@ -231,3 +231,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-11-27: Issue #77 closed: 8 LinkedIn late listings (21-30h, 3 manager titles left alone; fast lane running) + Accounts Receivable and OT Cyber Security waiting for a 9.9h main-scan gap. Handled-ids fix verified (511 ids stored, Salesforce job included).
 - 2026-11-28: Issue #78 closed: 3 new (F5 Security Engineer late listing, a manager title, Accounts Receivable in an 8.2h main-scan gap); 10 older findings stayed quiet, confirming the #76 fix.
 - 2026-11-29: Issue #79 closed: 3 Accounts Receivable jobs (1-6h) waited for a 7.7h main-scan gap (fast lane running). Gap Monitor 02:15/05:15 crons skipped.
+- 2026-11-29: Issue #80 closed: 3 LinkedIn late listings (Solutions Architect, ICT/Security Engineer, IT Solutions Analyst; 20-28h, 2-3 scans missed; fast lane running).
