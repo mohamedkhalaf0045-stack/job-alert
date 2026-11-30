@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -232,3 +232,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-11-28: Issue #78 closed: 3 new (F5 Security Engineer late listing, a manager title, Accounts Receivable in an 8.2h main-scan gap); 10 older findings stayed quiet, confirming the #76 fix.
 - 2026-11-29: Issue #79 closed: 3 Accounts Receivable jobs (1-6h) waited for a 7.7h main-scan gap (fast lane running). Gap Monitor 02:15/05:15 crons skipped.
 - 2026-11-29: Issue #80 closed: 3 LinkedIn late listings (Solutions Architect, ICT/Security Engineer, IT Solutions Analyst; 20-28h, 2-3 scans missed; fast lane running).
+- 2026-11-30: Issue #81 closed: Solutions Architect (2h) waited for a 6.1h main-scan gap (not a fast keyword; fast lane running). Proposed `Solutions Architect` as a fast keyword (owner decision; recurring since #67).
