@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -236,3 +236,5 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-11-30: Issue #82 closed: InfoSec Analyst LinkedIn late listing (23h, 3 scans missed) + 2 Financial Reporting jobs (2h) waiting for an 8.7h main-scan gap.
 - 2026-12-01: Issue #83 closed: 4 LinkedIn late listings (15-41h, incl. an IT PM manager title left alone) + a loose-match Telecom Engineer waiting for a 13.2h main-scan gap (09:44 → 22:55, longest so far).
 - 2026-12-01: Issue #84 closed: 2 Egypt bank LinkedIn late listings (22-25h, after a 12.6h main-scan gap 22:55 → 11:30) + Junior Accounts Receivable (1h) waiting for the main scan.
+- 2026-12-02: Main scan not run by GitHub for 19h (11:30 → next day); gap-fixer dispatched it once at 06:21. Proposed (owner decision): fast-lane handover dispatches the main scan when the last one is >6h old.
+- 2026-12-02: Issue #85 closed: 13 LinkedIn late listings (24-51h, mostly fast-keyword titles, collected by the 06:21 manual scan; fast lane healthy, 0 errors; probe_blocked = gap-monitor probe only) + manager/AR/AP titles waiting for the main scan.
