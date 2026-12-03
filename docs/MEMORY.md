@@ -240,3 +240,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-02: Issue #85 closed: 13 LinkedIn late listings (24-51h, mostly fast-keyword titles, collected by the 06:21 manual scan; fast lane healthy, 0 errors; probe_blocked = gap-monitor probe only) + manager/AR/AP titles waiting for the main scan.
 - 2026-12-02: Issue #86 closed: 2 LinkedIn late listings (Senior SysAdmin 26h, IT Ops Engineer 21h; fast lane running).
 - 2026-12-03: GitHub cron almost stopped (main scan 24h without a run, Gap Monitor 18h; only Daily Digest fired since 17:07). Gap-fixer dispatched the main scan + Gap Monitor once at 09:21. Fast lane unaffected (self-dispatch). `fix scan` proposal still waiting on owner.
+- 2026-12-03: Issue #87 closed: 14 late jobs after the cron outage (10-30h LinkedIn late listings/late pickups, 2 at 4-6h, 3 manager titles left alone); GitHub cron working again from 11:46.
