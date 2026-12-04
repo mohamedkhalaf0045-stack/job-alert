@@ -242,3 +242,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-03: GitHub cron almost stopped (main scan 24h without a run, Gap Monitor 18h; only Daily Digest fired since 17:07). Gap-fixer dispatched the main scan + Gap Monitor once at 09:21. Fast lane unaffected (self-dispatch). `fix scan` proposal still waiting on owner.
 - 2026-12-03: Issue #87 closed: 14 late jobs after the cron outage (10-30h LinkedIn late listings/late pickups, 2 at 4-6h, 3 manager titles left alone); GitHub cron working again from 11:46.
 - 2026-12-04: GitHub cron outage again (no scheduled runs 18:46 → 06:20 except Daily Digest); main scan 18.5h old, gap-fixer dispatched it once at 06:21. Second night in a row.
+- 2026-12-04: Issue #88 closed: 3 LinkedIn late listings (NOC/System Assurance/DevOps, 22-34h) + an IT Manager keyword_gap left alone.
