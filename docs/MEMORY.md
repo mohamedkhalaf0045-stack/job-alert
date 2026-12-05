@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -243,3 +243,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-03: Issue #87 closed: 14 late jobs after the cron outage (10-30h LinkedIn late listings/late pickups, 2 at 4-6h, 3 manager titles left alone); GitHub cron working again from 11:46.
 - 2026-12-04: GitHub cron outage again (no scheduled runs 18:46 → 06:20 except Daily Digest); main scan 18.5h old, gap-fixer dispatched it once at 06:21. Second night in a row.
 - 2026-12-04: Issue #88 closed: 3 LinkedIn late listings (NOC/System Assurance/DevOps, 22-34h) + an IT Manager keyword_gap left alone.
+- 2026-12-05: Issue #89 closed: 4 Help AG Security Engineer posts listed late as one batch (23h, loose IT Engineer matches, 3 scans + fast lane missed). Cron normal overnight.
