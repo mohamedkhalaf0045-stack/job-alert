@@ -3,7 +3,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from gap_monitor import _merge_handled  # noqa: E402
+from gap_monitor import _merge_handled, _suggest_keyword  # noqa: E402
 
 
 def test_current_findings_always_kept_even_if_old():
@@ -23,3 +23,15 @@ def test_newest_old_ids_kept_and_order_numeric():
 def test_under_cap_keeps_everything():
     out = _merge_handled({"1", "2"}, {"3"}, cap=10)
     assert out == ["1", "2", "3"]
+
+
+def test_suggest_keyword_rejects_phrase_cut_at_connector():
+    # Issue #90: produced the keyword "and Process Coordinator".
+    assert _suggest_keyword("IT Operations and Process Coordinator") == ""
+    assert _suggest_keyword("Head of IT Support") == ""
+
+
+def test_suggest_keyword_still_builds_role_phrases():
+    assert _suggest_keyword("Senior IT Support Engineer - L2") == "IT Support"
+    assert _suggest_keyword("Information Technology Technician") == "Information Technology Technician"
+    assert _suggest_keyword("IT Manager") == ""

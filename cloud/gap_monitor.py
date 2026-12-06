@@ -80,6 +80,7 @@ _BLOCKED_WORDS = {"manager", "director", "head", "vp", "chief", "intern", "train
 _ROLE_WORDS = {"engineer", "administrator", "admin", "support", "officer", "executive",
                "specialist", "analyst", "technician", "helpdesk", "desk", "architect",
                "consultant", "infrastructure", "coordinator", "supervisor"}
+_CONNECTORS = {"and", "or", "of", "for", "the", "to", "in", "at", "with", "amp"}
 
 
 def _suggest_keyword(title: str) -> str:
@@ -92,6 +93,10 @@ def _suggest_keyword(title: str) -> str:
     if idx < 0:
         return ""
     phrase = words[max(0, idx - 2): idx + 1]
+    # A connector inside the window means we cut a compound title in half
+    # ("IT Operations and Process Coordinator" -> "and Process Coordinator").
+    if any(w.lower() in _CONNECTORS for w in phrase):
+        return ""
     return " ".join(phrase) if len(phrase) >= 2 else ""
 
 
