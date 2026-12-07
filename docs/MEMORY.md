@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -246,3 +246,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-05: Issue #89 closed: 4 Help AG Security Engineer posts listed late as one batch (23h, loose IT Engineer matches, 3 scans + fast lane missed). Cron normal overnight.
 - 2026-12-06: Issue #90: gap monitor auto-added the broken keyword `and Process Coordinator` (from "IT Operations and Process Coordinator"). Fixed `_suggest_keyword` to reject phrases containing a connector word (test added). The bad keyword is still in `setting_keywords` until the owner removes it. Other findings: 3 LinkedIn late listings (16-31h) + Network & Security Lead (7.4h) waiting through an 8.2h main-scan gap (02:40 -> 10:54).
 - 2026-12-06: Issue #91 closed: 1 LinkedIn late listing (Senior Network Engineer, fast keyword, 11h; fast lane + 10:54 scan missed it). GitHub cron paused ~5h (13:19 → 18:33), main-scan gap 10:54 → 19:00 (8.1h).
+- 2026-12-07: Issue #92 closed: SAP Solution Architect late listing (17h, 2 scans missed) + Accounts Receivable (2h) waiting for a 6.1h main-scan gap. Both recurring non-fast titles; the `do it` fast-keyword proposal is still pending.
