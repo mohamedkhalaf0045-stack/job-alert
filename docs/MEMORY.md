@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -250,3 +250,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-07: GitHub cron paused 03:15 → 09:41 (main-scan gap 01:06 → 09:45, 8.6h); gap-fixer dispatched Gap Monitor at 09:20. Issue #93 closed: 2 LinkedIn late listings (Senior IT Specialist 22h, Azure/M365 Administrator 15h; 2 scans missed each).
 - 2026-12-08: GitHub cron stopped 14:59 → 23:22 (main-scan gap 09:45 → 23:22, 13.6h). Issue #94 closed: Accounts Payable (7h) + a non-IT Estimation Manager (12h) waited through that gap; Manager IT (Network) late listing left alone (manager title).
 - 2026-12-08: Issue #95 closed: 7 LinkedIn late listings (14-27h) all first collected by the 08:22 scan (1-2 scans + fast lane missed; Cloud Engineer/InfoSec/Infrastructure titles; 5 probe_blocked = gap-monitor probe only).
+- 2026-12-09: Issue #96 closed: 5 LinkedIn late listings (20-32h) + Financial Reporting/Accounts Receivable waiting through a 12.3h main-scan gap (08:22 → 20:39) + IT Support Analyst (Tony Blair Institute, 3h, fast keyword, fast lane running; location not checked, likely outside UAE/Egypt/Oman). Watch for repeats of fast-keyword scan_gaps.
