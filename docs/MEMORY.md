@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -254,3 +254,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-09: GitHub cron stopped 07:55 → 16:20 (main-scan gap 05:03 → 18:51, 13.8h). Issue #97 closed: 10 LinkedIn late listings (25-37h, all first collected by the 18:51 scan; some outside target countries) + 2 loose non-IT matches waiting for the main scan.
 - 2026-12-11: GitHub cron mostly stopped 11:05 → 01:19 (main-scan gap 07:57 → 01:19, 17.4h, longest this week). Issue #98 closed: 4 LinkedIn late listings (22-38h) + 2 Accounts Receivable and 1 Financial Reporting job (13-14h) waiting through that gap + Cybersecurity Engineer (17h; fast keyword is `Cyber Security`, one-word spelling: watch for repeats).
 - 2026-12-11: GitHub cron near-silent 05:48 → 16:34 (main-scan gap 01:19 → 16:34, 15.3h). Issue #99 closed: 7 LinkedIn late listings (17-33h, some fast-keyword titles; fast lane running) + 3 finance/manager titles waiting through that gap.
+- 2026-12-12: Main-scan gap 16:34 → 08:24 (15.8h). Issue #100 closed: 5 LinkedIn late listings (19-29h, all first collected by the 08:24 scan) + 2 US jobs outside the target countries (GovCIO SysAdmin, Miami IT Manager).
