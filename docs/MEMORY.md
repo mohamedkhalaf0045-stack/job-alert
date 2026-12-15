@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-12-13
+Last updated: 2026-12-15
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -256,3 +256,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-11: GitHub cron near-silent 05:48 → 16:34 (main-scan gap 01:19 → 16:34, 15.3h). Issue #99 closed: 7 LinkedIn late listings (17-33h, some fast-keyword titles; fast lane running) + 3 finance/manager titles waiting through that gap.
 - 2026-12-12: Main-scan gap 16:34 → 08:24 (15.8h). Issue #100 closed: 5 LinkedIn late listings (19-29h, all first collected by the 08:24 scan) + 2 US jobs outside the target countries (GovCIO SysAdmin, Miami IT Manager).
 - 2026-12-13: Main-scan gaps 08:24 → 00:22 (16h) and 00:22 → 13:41 (13.3h). Issue #101 closed: 6 LinkedIn late listings (11-25h, fast-keyword IT/Network titles, all first collected by the 13:41 scan; Fast Lane running) + Accounts Payable (5h) waiting for the main scan.
+- 2026-12-15: Main-scan gap 04:37 → 21:35 (17h). Issue #102 closed: 7 LinkedIn late listings (21-39h, incl. a 4-job batch posted together; all first collected by the 21:35 scan; Fast Lane running) + an Accounts Receivables Manager (manager title, left alone).
