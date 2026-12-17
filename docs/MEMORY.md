@@ -261,3 +261,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-16: Main-scan gap 15:40 → 07:28 (15.8h). Issue #104 closed: 1 new (Accounts Receivable Specialist, 15h, waiting through that gap; non-fast keyword, recurring).
 - 2026-12-16: Main-scan gap 07:28 → 18:16 (10.8h). Issue #105 closed: 9 LinkedIn late listings (18-38h, incl. a 3rd Talentmate batch; fast-keyword titles, Fast Lane running) + Solution Architect/Accounts Receivable waiting through the gap + 2 manager keyword_gaps left alone.
 - 2026-12-17: Issue #106 closed: 4 new, all late listings or non-target titles (Jobgether DevOps 12h, FedEx aviation MD, Crewlia remote Director + IT Manager left alone). Main scan ran on time overnight (00:19, 06:10).
+- 2026-12-17: Issue #107 closed: 8 new (7 LinkedIn late listings 12-31h, 1-3 scans missed each, fast-keyword IT titles; Accounts Payable Section Head 4h waiting for the main scan). Main scan on time all day.
