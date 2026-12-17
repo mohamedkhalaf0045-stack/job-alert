@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -260,3 +260,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-15: Main-scan gap 21:35 → 15:20 (17.8h; gap-fixer dispatched the 15:20 scan). Issue #103 closed: 14 new (10 LinkedIn late listings incl. a 4-post Talentmate batch, 3 non-fast titles waiting through the gap, an IT Manager keyword_gap left alone); 8 rows were #102 repeats still in the window.
 - 2026-12-16: Main-scan gap 15:40 → 07:28 (15.8h). Issue #104 closed: 1 new (Accounts Receivable Specialist, 15h, waiting through that gap; non-fast keyword, recurring).
 - 2026-12-16: Main-scan gap 07:28 → 18:16 (10.8h). Issue #105 closed: 9 LinkedIn late listings (18-38h, incl. a 3rd Talentmate batch; fast-keyword titles, Fast Lane running) + Solution Architect/Accounts Receivable waiting through the gap + 2 manager keyword_gaps left alone.
+- 2026-12-17: Issue #106 closed: 4 new, all late listings or non-target titles (Jobgether DevOps 12h, FedEx aviation MD, Crewlia remote Director + IT Manager left alone). Main scan ran on time overnight (00:19, 06:10).
