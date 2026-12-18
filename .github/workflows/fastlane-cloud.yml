@@ -41,6 +41,26 @@ jobs:
       - name: Install dependencies
         run: pip install -r cloud/requirements.txt
 
+      # GitHub often skips the main scan's */5 cron for 10-18h. Every fast-lane
+      # run (about every 5h45m) starts it here if the newest one is >6h old and
+      # none is queued or running. Never fails the fast lane.
+      - name: Start main scan if stale
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAX_AGE_H: '6'
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/job-alert.yml/runs?per_page=10") || exit 0
+          busy=$(echo "$runs" | jq '[.workflow_runs[] | select(.status != "completed")] | length')
+          last=$(echo "$runs" | jq -r '.workflow_runs[0].created_at // empty')
+          if [ "$busy" != "0" ]; then echo "Main scan already queued/running"; exit 0; fi
+          age_h=999
+          if [ -n "$last" ]; then age_h=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 3600 )); fi
+          echo "Last main scan: ${last:-none} (${age_h}h ago)"
+          if [ "$age_h" -ge "$MAX_AGE_H" ]; then
+            gh workflow run job-alert.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" && echo "Started main scan"
+          fi
+
       - name: Run fast lane
         env:
           SUPABASE_URL:       ${{ secrets.SUPABASE_URL }}
