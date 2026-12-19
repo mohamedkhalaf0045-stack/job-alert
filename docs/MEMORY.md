@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -267,3 +267,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-18: Owner approved `fix scan`: every Fast Lane run (about every 5h45m) now starts the main scan when the newest one is >6h old and none is queued/running, so GitHub cron outages can no longer leave 10-18h main-scan gaps. Costs a few extra proxied main scans per day.
 - 2026-12-18: Issue #110 closed: 1 new (ICS Cyber Security Engineer, 2h, fast keyword, Fast Lane running; short LinkedIn listing delay, main scan on time). `Start main scan if stale` step verified on the 06:46 Fast Lane run (scan 5.2h old, correctly skipped).
 - 2026-12-18: Issue #111 closed: 8 new (5 LinkedIn late listings 26-55h, 5 scans missed each, incl. a Swiss posting and a Head-of title; 5th Talentmate batch 13h; non-fast Infrastructure Strategy Specialist 3h waiting through a 6.7h main-scan gap, stale-scan step correctly skipped at 5.4h).
+- 2026-12-19: Issue #112 closed: 7 new, all LinkedIn late listings (18-36h, 3-5 scans + Fast Lane missed; IT Specialist/Service Desk/Admin/Infrastructure titles, 6th Talentmate batch). Main scan on time (13:47, 18:26, 22:18).
