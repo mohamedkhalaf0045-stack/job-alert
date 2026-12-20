@@ -198,14 +198,17 @@ def tailor(master: dict, job: dict, description: str, groq_key: str,
                     sleep(wait + 1)
                     resp = _post(model)
             if resp.status_code != 200:
+                print(f"[cv_builder] {model}: HTTP {resp.status_code}", flush=True)
                 continue
             text = resp.json()["choices"][0]["message"]["content"]
             m = re.search(r"\{.*\}", text, re.S)
             plan = json.loads(m.group(0)) if m else None
-        except Exception:
+        except Exception as exc:
+            print(f"[cv_builder] {model}: {type(exc).__name__}", flush=True)
             continue
         if plan:
             return apply_tailoring(master, plan), True
+        print(f"[cv_builder] {model}: no JSON plan in the answer", flush=True)
     return copy.deepcopy(master), False
 
 
