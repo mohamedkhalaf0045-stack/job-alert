@@ -180,7 +180,10 @@ def write_letter_body(master: dict, job: dict, groq_key: str, tries: int = 3,
                     GROQ_URL,
                     headers={"Authorization": f"Bearer {groq_key}",
                              "Content-Type": "application/json"},
-                    json={"model": model, "temperature": 0.4,
+                    # gpt-oss models reason first; low effort + room for the
+                    # answer, or gpt-oss-20b often returns an empty letter
+                    json={"model": model, "temperature": 0.4, "reasoning_effort": "low",
+                          "max_completion_tokens": 4096,
                           "messages": [{"role": "user",
                                         "content": build_letter_prompt(master, job)}]},
                     timeout=90,
