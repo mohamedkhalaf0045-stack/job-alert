@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -270,3 +270,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-19: Issue #112 closed: 7 new, all LinkedIn late listings (18-36h, 3-5 scans + Fast Lane missed; IT Specialist/Service Desk/Admin/Infrastructure titles, 6th Talentmate batch). Main scan on time (13:47, 18:26, 22:18).
 - 2026-12-19: Issue #113 closed: 4 new (IT Manager keyword_gap left alone; IT Technician 20h + Help Desk 14h LinkedIn late listings, 3-4 scans missed; Remote IT Technician 7h, 1 scan missed). Gap Monitor 06:15/09:15 crons skipped, dispatched at 09:20.
 - 2026-12-19: Issue #114 closed: 2 LinkedIn late listings (ZainTECH M365 engineer 31h, Grosvenor House IT Officer 30h; 6 scans + Fast Lane missed). Main scan on time all day.
+- 2026-12-20: Issue #115 closed: 1 LinkedIn late listing (Anotech DevOps Integration Engineer 15h, loose IT Engineer match, 4 scans + Fast Lane missed). Gap Monitor 06:15/09:15 crons skipped, dispatched at 09:20.
