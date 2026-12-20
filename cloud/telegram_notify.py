@@ -203,6 +203,29 @@ def send_job_alert_with_button(bot_token: str, chat_id: str, job: dict,
     return False
 
 
+def send_document(bot_token: str, chat_id: str, path: str, caption: str = "",
+                  filename: str = "") -> bool:
+    """Send a file (e.g. a CV PDF) to the chat. Max 50 MB per Telegram."""
+    bot_token = (bot_token or "").strip()
+    chat_id = (chat_id or "").strip()
+    if not bot_token or not chat_id or not path:
+        return False
+    try:
+        with open(path, "rb") as f:
+            resp = requests.post(
+                f"https://api.telegram.org/bot{bot_token}/sendDocument",
+                data={"chat_id": chat_id, "caption": caption[:1024]},
+                files={"document": (filename or path.rsplit("/", 1)[-1], f)},
+                timeout=60,
+            )
+        if resp.status_code != 200:
+            print(f"[Telegram] sendDocument HTTP {resp.status_code}")
+        return resp.status_code == 200
+    except (OSError, requests.RequestException) as exc:
+        print(f"[Telegram] sendDocument failed: {type(exc).__name__}")
+        return False
+
+
 def answer_callback_query(bot_token: str, callback_query_id: str,
                            text: str = "", show_alert: bool = False) -> bool:
     """Acknowledge a Telegram inline-button press.

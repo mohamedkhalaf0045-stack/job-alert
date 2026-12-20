@@ -130,6 +130,7 @@ Last updated: 2026-12-20
   owner's Apps Script web app (`apps_script/JobFolders.gs`) creates
   `My Drive/Job Applications/<Company> - <Title> (<date>)` with the PDF, the letter as a Google
   Doc and the job description; bot replies with the folder link. No workflow artifacts (public repo).
+  If Drive is not connected or the upload fails, the CV PDF + letter are sent to the Telegram chat instead.
 - Owner setup (2026-12-20, not done yet): deploy the Apps Script per `apps_script/README.md`,
   then repo secrets `DRIVE_WEBAPP_URL` + `DRIVE_UPLOAD_TOKEN`. Webhook path also needs a valid
   `GH_PAT` in Vercel (the leaked one must be replaced anyway).

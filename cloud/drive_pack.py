@@ -12,7 +12,8 @@ Triggered by the "📁 CV + Letter → Drive" button on Telegram job cards
   4. Send both to the owner's Apps Script web app (apps_script/JobFolders.gs),
      which creates  "Job Applications/<Company> - <Title> (<date>)"  and saves
      the CV PDF, the cover letter as a Google Doc, and the job description.
-  5. Reply in Telegram with the folder link.
+  5. Reply in Telegram with the folder link. If Drive is not connected or the
+     upload fails, send the CV PDF and the letter straight to the chat instead.
 
 Public repo: logs never print CV or letter text.
 
@@ -225,12 +226,6 @@ async def run(job_id: str) -> int:
         if tg_token and chat:
             tg.send_message(tg_token, chat, text)
 
-    if not webapp or not token:
-        _log("DRIVE_WEBAPP_URL / DRIVE_UPLOAD_TOKEN not set")
-        reply("\U0001f4c1 Drive is not connected yet: add the DRIVE_WEBAPP_URL and "
-              "DRIVE_UPLOAD_TOKEN repository secrets (see apps_script/README.md).")
-        return 1
-
     job = db.get_job_by_id(supa_url, supa_key, job_id)
     if not job:
         _log(f"job {job_id} not found")
@@ -251,36 +246,47 @@ async def run(job_id: str) -> int:
     body = write_letter_body(master, job, groq_key)
     _log(f"cover letter {'written' if body else 'not written'}")
 
-    with tempfile.TemporaryDirectory() as tmp:
-        pdf_name = cv_builder.file_name(cv, info)
-        pdf_path = os.path.join(tmp, pdf_name)
-        await cv_builder.render_pdf(cv, pdf_path)
-
-        company = clean_name(job.get("company") or "", 40) or "Company"
-        docs = [{"name": f"Job Description - {company}", "text": job_doc_text(job)}]
-        if body:
-            docs.insert(0, {"name": f"Cover Letter - {company}",
-                            "text": compose_letter(master, job, body)})
-        folder = folder_name(job)
-        result = upload(webapp, token, folder, pdf_path, pdf_name, docs)
-
-    if not result.get("ok"):
-        _log(f"upload failed: {result.get('error')}")
-        reply(f"\U0001f4c1 Drive upload failed for {label}: {result.get('error')}")
-        return 1
-
-    url = result.get("folderUrl", "")
-    _log("uploaded")
     notes = []
     if not tailored:
         notes.append("CV is your master CV (AI tailoring was unavailable).")
     if not body:
         notes.append("Cover letter could not be written this time; press the button again later.")
-    reply("\U0001f4c1 Drive folder ready: " + label + "\n"
-          + ("Tailored CV (PDF) + cover letter (Google Doc) + job description\n" if body
-             else "Tailored CV (PDF) + job description\n")
-          + "\n".join(notes) + ("\n" if notes else "") + url)
-    return 0
+    letter = compose_letter(master, job, body) if body else ""
+
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf_name = cv_builder.file_name(cv, info)
+        pdf_path = os.path.join(tmp, pdf_name)
+        await cv_builder.render_pdf(cv, pdf_path)
+
+        if webapp and token:
+            company = clean_name(job.get("company") or "", 40) or "Company"
+            docs = [{"name": f"Job Description - {company}", "text": job_doc_text(job)}]
+            if letter:
+                docs.insert(0, {"name": f"Cover Letter - {company}", "text": letter})
+            result = upload(webapp, token, folder_name(job), pdf_path, pdf_name, docs)
+            if result.get("ok"):
+                _log("uploaded")
+                reply("\U0001f4c1 Drive folder ready: " + label + "\n"
+                      + ("Tailored CV (PDF) + cover letter (Google Doc) + job description\n"
+                         if letter else "Tailored CV (PDF) + job description\n")
+                      + "\n".join(notes) + ("\n" if notes else "")
+                      + result.get("folderUrl", ""))
+                return 0
+            _log(f"upload failed: {result.get('error')}")
+            notes.insert(0, f"Drive upload failed ({result.get('error')}), so here are the files.")
+        else:
+            _log("Drive not connected (DRIVE_WEBAPP_URL / DRIVE_UPLOAD_TOKEN), sending to Telegram")
+            notes.insert(0, "Drive is not connected yet (see apps_script/README.md), "
+                            "so here are the files.")
+
+        # Fallback: deliver straight to the Telegram chat.
+        sent = tg_token and chat and tg.send_document(
+            tg_token, chat, pdf_path, filename=pdf_name,
+            caption=f"\U0001f4c4 Tailored CV: {label}\n" + "\n".join(notes))
+        if letter:
+            reply("\U0001f4dd Cover letter: " + label + "\n\n" + letter)
+    _log("sent to Telegram" if sent else "Telegram send failed")
+    return 0 if sent else 1
 
 
 if __name__ == "__main__":
