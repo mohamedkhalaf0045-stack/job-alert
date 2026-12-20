@@ -10,6 +10,10 @@ on:
         description: 'Max jobs to enrich (default 50)'
         required: false
         default: '50'
+      job_ids:
+        description: 'Comma-separated unscored job ids to score AND alert (recovery)'
+        required: false
+        default: ''
 
 concurrency:
   group: job-enricher
@@ -39,12 +43,18 @@ jobs:
 
       - name: Run enricher (cloud/Groq mode)
         run: |
-          python cloud/enricher.py \
-            --prefer-cloud \
-            --verbose \
-            --limit ${{ github.event.inputs.limit || '50' }} \
-            --min-score 4
+          if [ -n "$JOB_IDS" ]; then
+            # recovery: score these jobs and send their Telegram alerts
+            python cloud/enricher.py --prefer-cloud --verbose --job-ids "$JOB_IDS" --alert
+          else
+            python cloud/enricher.py \
+              --prefer-cloud \
+              --verbose \
+              --limit ${{ github.event.inputs.limit || '50' }} \
+              --min-score 4
+          fi
         env:
+          JOB_IDS:            ${{ github.event.inputs.job_ids }}
           SUPABASE_URL:       ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY:       ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GROQ_API_KEY:       ${{ secrets.GROQ_API_KEY }}

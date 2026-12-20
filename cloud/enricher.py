@@ -486,7 +486,11 @@ def _breakdown_from_json(raw: str) -> dict:
     try:
         data = json.loads(m.group(0))
     except Exception:
-        return {}
+        # smaller fallback models sometimes leave trailing commas
+        try:
+            data = json.loads(re.sub(r",\s*([}\]])", r"\1", m.group(0)))
+        except Exception:
+            return {}
 
     breakdown = {
         "skills_match":     _clamp_int(data.get("skills_match")),
@@ -527,6 +531,10 @@ def _breakdown_from_json(raw: str) -> dict:
 # ── Cloud LLM fallback (Groq — free, OpenAI-compatible, very fast) ─────────────
 
 DEFAULT_CLOUD_MODEL = "openai/gpt-oss-120b"
+# Separate Groq free-tier quota. When the main model's daily quota is used up,
+# score with this one instead of leaving new jobs unscored (unscored = no alert;
+# on 2026-12-20 the Fast Lane sent nothing for ~4h because of this).
+FALLBACK_CLOUD_MODEL = "openai/gpt-oss-20b"
 _GROQ_ENDPOINT      = "https://api.groq.com/openai/v1/chat/completions"
 
 
@@ -550,12 +558,20 @@ def cloud_score(prompt: str, cloud_key: str,
                     "Authorization": f"Bearer {cloud_key}",
                     "Content-Type":  "application/json",
                 },
-                json={
+                json=({
                     "model": cloud_model,
                     "messages": [{"role": "user", "content": prompt}],
                     "temperature": 0.2,
                     "response_format": {"type": "json_object"},
-                },
+                } if cloud_model != FALLBACK_CLOUD_MODEL else {
+                    # gpt-oss-20b: JSON mode returns HTTP 400; low reasoning effort
+                    # leaves room for the JSON answer (_breakdown_from_json parses it)
+                    "model": cloud_model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": 0.2,
+                    "reasoning_effort": "low",
+                    "max_completion_tokens": 4096,
+                }),
                 timeout=60,
             )
             if r.status_code == 429:
@@ -568,6 +584,10 @@ def cloud_score(prompt: str, cloud_key: str,
                 # once the quota has actually reset.
                 is_daily_cap = retry_after > 60 or "per day" in r.text.lower() or "tpd" in r.text.lower()
                 if is_daily_cap:
+                    if cloud_model != FALLBACK_CLOUD_MODEL:
+                        _log(f"Groq {cloud_model} quota exhausted (retry-after={retry_after}s) — "
+                             f"scoring with {FALLBACK_CLOUD_MODEL}")
+                        return cloud_score(prompt, cloud_key, FALLBACK_CLOUD_MODEL)
                     _log(f"Cloud-fallback (Groq) daily quota exhausted (retry-after={retry_after}s) — "
                          f"not sleeping, leaving job unscored for a later run")
                     return -1, "", {}
