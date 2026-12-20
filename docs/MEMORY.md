@@ -139,9 +139,13 @@ Last updated: 2026-12-20
   `DRIVE_UPLOAD_TOKEN`; first upload OK at 11:0x UTC). Letter model order: gpt-oss-120b →
   gpt-oss-20b (separate Groq quotas; the enricher often uses up 120b). CV tailoring
   (`cv_builder.TAILOR_MODELS`) has the same fallback. Rejected letters log the reason only.
-- OPEN: button presses did not start a run on 2026-12-20 (no drive-pack run after the test card).
-  Webhook path needs a valid `GH_PAT` in Vercel (the leaked one must be replaced anyway); in
-  polling mode the press waits for the next main scan.
+- The bot is in POLLING mode (no Telegram webhook; checked 2026-12-20 with Drive Pack input
+  `check_telegram`). Presses are handled by the cloud Fast Lane (`cloud/button_presses.py`,
+  every ~15 s between cycles, GH_TOKEN in fastlane-cloud.yml): it only peeks at getUpdates
+  (offset 0, never confirms) and records handled callback ids in bot_state
+  `drive_button_handled`, so worker.py still gets every update and never builds twice.
+  The PC worker (if it runs old code) may consume presses first; update the PC checkout.
+  Drive Pack inputs: `send_card` (resend a card with buttons), `check_telegram`.
 
 ## Planned work (not started)
 Code cleanup plan (owner asked for plan first): stage 0 inventory → 1 tidy root

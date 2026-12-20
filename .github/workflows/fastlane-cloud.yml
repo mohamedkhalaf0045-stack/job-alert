@@ -71,6 +71,8 @@ jobs:
           # ~$100+/month on a residential proxy. Only the main scan uses it.
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID:   ${{ secrets.TELEGRAM_CHAT_ID }}
+          # starts drive-pack.yml when '📁 CV + Cover Letter' is pressed (bot polls)
+          GH_TOKEN:           ${{ github.token }}
           PYTHONUNBUFFERED:   '1'
         run: python cloud/fastlane.py --cloud --loop 90 --duration 20700
 

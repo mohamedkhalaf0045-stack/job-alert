@@ -66,6 +66,7 @@ import careerjet as careerjet_scraper
 import websearch
 import gmail_scan
 import telegram_notify as tg
+import button_presses
 import relevance_engine
 import url_safety
 
@@ -137,26 +138,6 @@ def _log(msg: str) -> None:
 
 _GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 _GROQ_MODEL    = "openai/gpt-oss-120b"
-
-
-def _start_drive_pack(job_id: str) -> bool:
-    """Dispatch drive-pack.yml (tailored CV + cover letter → Google Drive)."""
-    import re
-    token = (os.environ.get("GH_TOKEN") or "").strip()
-    repo  = (os.environ.get("GITHUB_REPOSITORY") or "mohamedkhalaf0045-stack/job-alert").strip()
-    if not token or not re.fullmatch(r"[A-Za-z0-9_-]{1,56}", job_id or ""):
-        return False
-    try:
-        resp = _http.post(
-            f"https://api.github.com/repos/{repo}/actions/workflows/drive-pack.yml/dispatches",
-            headers={"Authorization": f"Bearer {token}",
-                     "Accept": "application/vnd.github+json"},
-            json={"ref": "main", "inputs": {"job_id": job_id}},
-            timeout=20,
-        )
-        return resp.status_code == 204
-    except Exception:
-        return False
 
 
 def _groq_quick_score(groq_key: str, job: dict) -> str:
@@ -429,27 +410,20 @@ def main() -> None:
             for cb in tg.extract_callbacks(updates):
                 data = cb["data"]
 
-                if data.startswith(("drive_", "cover_", "cv_")):
+                if data.startswith(button_presses.PREFIXES):
                     # 📁 CV + Cover Letter: create both on demand (drive_pack.py).
-                    # cover_/cv_ come from older cards; they used to show drafts the
-                    # PC pre-generated, which is now off (owner, 2026-12-20).
-                    # Normally the Vercel webhook handles presses instantly; this
-                    # is the polling-mode fallback.
-                    job_id = data.split("_", 1)[1]
-                    started = _start_drive_pack(job_id)
-                    tg.answer_callback_query(
-                        tg_token, cb["callback_query_id"],
-                        text=("📁 Creating CV + cover letter…" if started
-                              else "Could not start it"),
-                    )
-                    tg.send_message(
-                        tg_token, cb["chat_id"],
-                        ("📁 Creating your tailored CV + cover letter. They arrive in a "
-                         "few minutes." if started else
-                         "📁 Could not start the CV + cover letter workflow (GH_TOKEN missing "
-                         "or GitHub refused). Run 'Drive Pack' from the Actions tab instead."),
-                    )
-                    _log(f"Drive pack {'started' if started else 'NOT started'} job_id={job_id}")
+                    # cover_/cv_ come from older cards (pre-made drafts are off).
+                    # The cloud Fast Lane normally handles presses within ~15 s;
+                    # skip any it already started.
+                    handled = button_presses.load_handled(supabase_url, supabase_key)
+                    if cb["callback_query_id"] not in handled:
+                        job_id = button_presses.job_id_of(data)
+                        handled.append(cb["callback_query_id"])
+                        button_presses.save_handled(supabase_url, supabase_key, handled)
+                        started = button_presses.start_drive_pack(
+                            job_id, (os.environ.get("GH_TOKEN") or "").strip())
+                        button_presses.respond(tg_token, cb, job_id, started)
+                        _log(f"Drive pack {'started' if started else 'NOT started'} job_id={job_id}")
 
                 elif data.startswith("analyze_"):
                     job_id  = data[len("analyze_"):]

@@ -300,8 +300,29 @@ def main() -> None:
             run_cycle()
         except Exception as exc:
             _log(f"cycle error: {exc}")
-        time.sleep(max(5, min(args.loop - (time.time() - started), deadline - time.time())))
+        # Between cycles, answer '📁 CV + Cover Letter' presses every 15 s
+        # (the bot polls; the main scan reads updates only every few hours).
+        wake = started + max(5, min(args.loop - (time.time() - started), deadline - started))
+        while True:
+            if _CLOUD:
+                _button_presses()
+            left = wake - time.time()
+            if left <= 0:
+                break
+            time.sleep(min(15, left))
     _log("fast lane stopping (duration reached)")
+
+
+def _button_presses() -> None:
+    """Start the CV + cover letter build for new button presses (cloud only)."""
+    try:
+        import button_presses
+        button_presses.handle_presses(
+            _cfg("SUPABASE_URL", "SupabaseUrl"), _cfg("SUPABASE_KEY", "SupabaseKey"),
+            _cfg("TELEGRAM_BOT_TOKEN", "TelegramBotToken"),
+            (os.environ.get("GH_TOKEN") or "").strip(), log=_log)
+    except Exception as exc:
+        _log(f"button presses error: {type(exc).__name__}")
 
 
 if __name__ == "__main__":
