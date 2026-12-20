@@ -238,6 +238,19 @@ def upload(webapp_url: str, token: str, folder: str, pdf_path: str, pdf_name: st
     return data if isinstance(data, dict) else {"ok": False, "error": "bad response"}
 
 
+def send_card(job_id: str) -> int:
+    """Send this job's Telegram card with the job buttons (button test)."""
+    supa_key = _env("SUPABASE_SERVICE_KEY") or _env("SUPABASE_KEY")
+    job = db.get_job_by_id(_env("SUPABASE_URL"), supa_key, job_id)
+    if not job:
+        _log(f"job {job_id} not found")
+        return 1
+    ok = tg.send_job_alert_with_button(_env("TELEGRAM_BOT_TOKEN"), _env("TELEGRAM_CHAT_ID"),
+                                       job, job_id=job_id)
+    _log("card sent" if ok else "card NOT sent")
+    return 0 if ok else 1
+
+
 # ── Main ───────────────────────────────────────────────────────────────────────
 
 async def run(job_id: str) -> int:
@@ -323,5 +336,9 @@ if __name__ == "__main__":
         pass
     p = argparse.ArgumentParser(description="Build a Drive folder with CV + cover letter for a job")
     p.add_argument("--job-id", required=True)
+    p.add_argument("--send-card", action="store_true",
+                   help="only (re)send the job card with its buttons, to test the button")
     args = p.parse_args()
+    if args.send_card:
+        sys.exit(send_card(args.job_id.strip()))
     sys.exit(asyncio.run(run(args.job_id.strip())))

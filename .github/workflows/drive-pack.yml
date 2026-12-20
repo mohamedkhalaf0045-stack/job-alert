@@ -12,6 +12,11 @@ on:
         description: 'Job ID (from the Supabase jobs table)'
         required: true
         type: string
+      send_card:
+        description: 'Only resend the job card with its buttons (to test the button)'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: drive-pack-${{ inputs.job_id }}
@@ -49,5 +54,11 @@ jobs:
           TELEGRAM_BOT_TOKEN:   ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID:     ${{ secrets.TELEGRAM_CHAT_ID }}
           JOB_ID:               ${{ inputs.job_id }}
+          SEND_CARD:            ${{ inputs.send_card }}
         # No artifact upload: the repo is public and the files hold contact details.
-        run: python cloud/drive_pack.py --job-id "$JOB_ID"
+        run: |
+          if [ "$SEND_CARD" = "true" ]; then
+            python cloud/drive_pack.py --job-id "$JOB_ID" --send-card
+          else
+            python cloud/drive_pack.py --job-id "$JOB_ID"
+          fi
