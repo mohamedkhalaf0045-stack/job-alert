@@ -9,6 +9,31 @@ import time
 
 import requests
 
+# Telegram limits callback_data to 64 bytes and rejects the WHOLE message if a
+# button is longer, so ids that do not fit get no buttons at all.
+_CALLBACK_MAX = 64
+_LONGEST_PREFIX = "analyze_"
+
+
+def job_keyboard(job_id: str, analyze: bool = False) -> dict | None:
+    """Inline keyboard shared by every job card, or None if job_id can't fit.
+
+    '📁 CV + Letter → Drive' (drive_<id>) builds a tailored CV + cover letter
+    in a Google Drive folder for this job (drive-pack workflow).
+    """
+    if not job_id or len((_LONGEST_PREFIX + job_id).encode()) > _CALLBACK_MAX:
+        return None
+    rows = [
+        [{"text": "\U0001f4dd Cover Letter", "callback_data": f"cover_{job_id}"},
+         {"text": "\U0001f4c4 Tailored CV",  "callback_data": f"cv_{job_id}"}],
+        [{"text": "\U0001f4c1 CV + Letter \u2192 Drive", "callback_data": f"drive_{job_id}"}],
+    ]
+    if analyze:
+        rows.append([{"text": "\U0001f50d Analyze", "callback_data": f"analyze_{job_id}"}])
+    rows.append([{"text": "\U0001f44d Good match", "callback_data": f"good_{job_id}"},
+                 {"text": "\U0001f44e Not for me", "callback_data": f"bad_{job_id}"}])
+    return {"inline_keyboard": rows}
+
 
 def format_message(job: dict) -> str:
     # Accept both capitalized (worker in-memory dicts) and lowercase (DB row dicts)
@@ -102,7 +127,8 @@ def salary_line(job: dict | None = None, breakdown: dict | None = None,
         return ""
 
 
-def send_message(bot_token: str, chat_id: str, text: str) -> bool:
+def send_message(bot_token: str, chat_id: str, text: str,
+                 reply_markup: dict | None = None) -> bool:
     bot_token = (bot_token or "").strip()
     chat_id = (chat_id or "").strip()
     if not bot_token or not chat_id or not text:
@@ -114,6 +140,8 @@ def send_message(bot_token: str, chat_id: str, text: str) -> bool:
         "text": text,
         "disable_web_page_preview": False,
     }
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
 
     for attempt in range(1, 4):
         try:
@@ -145,8 +173,9 @@ def send_job_alert_with_button(bot_token: str, chat_id: str, job: dict,
     """
     text = format_message(job)
 
-    if not job_id:
-        # No ID → plain send (buttons would be useless without it)
+    keyboard = job_keyboard(job_id, analyze=True)
+    if not keyboard:
+        # No ID (or too long for button data) → plain send
         return send_message(bot_token, chat_id, text)
 
     if not bot_token or not chat_id:
@@ -157,36 +186,7 @@ def send_job_alert_with_button(bot_token: str, chat_id: str, job: dict,
         "chat_id":                 chat_id,
         "text":                    text,
         "disable_web_page_preview": False,
-        "reply_markup": {
-            "inline_keyboard": [
-                [
-                    {
-                        "text":          "\U0001f4dd Cover Letter",   # 📝
-                        "callback_data": f"cover_{job_id}",
-                    },
-                    {
-                        "text":          "\U0001f4c4 Tailored CV",    # 📄
-                        "callback_data": f"cv_{job_id}",
-                    },
-                ],
-                [
-                    {
-                        "text":          "\U0001f50d Analyze",        # 🔍
-                        "callback_data": f"analyze_{job_id}",
-                    },
-                ],
-                [
-                    {
-                        "text":          "\U0001f44d Good match",     # 👍
-                        "callback_data": f"good_{job_id}",
-                    },
-                    {
-                        "text":          "\U0001f44e Not for me",     # 👎
-                        "callback_data": f"bad_{job_id}",
-                    },
-                ],
-            ]
-        },
+        "reply_markup": keyboard,
     }
 
     for attempt in range(1, 4):
@@ -378,7 +378,8 @@ def send_score_update(bot_token: str, chat_id: str, job: dict, breakdown: dict,
 
     text = "\n".join(lines)
 
-    if not job_id:
+    keyboard = job_keyboard(job_id)
+    if not keyboard:
         return send_message(bot_token, chat_id, text)
 
     api_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
@@ -386,18 +387,7 @@ def send_score_update(bot_token: str, chat_id: str, job: dict, breakdown: dict,
         "chat_id":                  chat_id,
         "text":                     text,
         "disable_web_page_preview": True,
-        "reply_markup": {
-            "inline_keyboard": [
-                [
-                    {"text": "\U0001f4dd Cover Letter", "callback_data": f"cover_{job_id}"},
-                    {"text": "\U0001f4c4 Tailored CV",  "callback_data": f"cv_{job_id}"},
-                ],
-                [
-                    {"text": "\U0001f44d Good match", "callback_data": f"good_{job_id}"},
-                    {"text": "\U0001f44e Not for me", "callback_data": f"bad_{job_id}"},
-                ],
-            ]
-        },
+        "reply_markup": keyboard,
     }
     for attempt in range(1, 4):
         try:
@@ -413,10 +403,16 @@ def send_score_update(bot_token: str, chat_id: str, job: dict, breakdown: dict,
 
 
 def send_score_alert(bot_token: str, chat_id: str, job: dict, breakdown: dict,
-                      compact: bool = False) -> bool:
+                      compact: bool = False, job_id: str = "") -> bool:
     """Phase 2: send a multi-criteria score alert to Telegram.
-    Phase 6: pass compact=True to emit the slim 2-line format."""
-    return send_message(bot_token, chat_id, format_score_alert(job, breakdown, compact=compact))
+    Phase 6: pass compact=True to emit the slim 2-line format.
+    With job_id the card gets the shared job buttons (incl. Drive)."""
+    text = format_score_alert(job, breakdown, compact=compact)
+    markup = job_keyboard(job_id)
+    if markup and send_message(bot_token, chat_id, text, reply_markup=markup):
+        return True
+    # Never lose the alert because of the buttons: fall back to plain text.
+    return send_message(bot_token, chat_id, text)
 
 
 def send_summary(bot_token: str, chat_id: str, jobs: list[dict], label: str = "") -> None:

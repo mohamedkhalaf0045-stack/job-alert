@@ -89,6 +89,67 @@ async function processMessage(chatId: number, userText: string) {
   await sendTg(chatId, reply)
 }
 
+// ── Inline buttons on job cards ────────────────────────────────────────────────
+
+const GH_REPO = 'mohamedkhalaf0045-stack/job-alert'
+// job ids are LinkedIn numbers or short hashes; never pass anything else on
+const JOB_ID_RE = /^[A-Za-z0-9_-]{1,56}$/
+
+async function answerCallback(callbackId: string, text: string) {
+  await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/answerCallbackQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ callback_query_id: callbackId, text, show_alert: false }),
+  })
+}
+
+/** 📁 CV + Letter → Drive: start the drive-pack workflow for this job. */
+async function startDrivePack(chatId: number, callbackId: string, jobId: string) {
+  if (!JOB_ID_RE.test(jobId)) {
+    await answerCallback(callbackId, 'Invalid job id')
+    return
+  }
+  if (!process.env.GH_PAT) {
+    await answerCallback(callbackId, 'GH_PAT is not set on the server')
+    await sendTg(chatId, '📁 Could not start the Drive folder: GH_PAT is not set in Vercel.')
+    return
+  }
+  const res = await fetch(
+    `https://api.github.com/repos/${GH_REPO}/actions/workflows/drive-pack.yml/dispatches`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization:          `Bearer ${process.env.GH_PAT}`,
+        Accept:                 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type':         'application/json',
+      },
+      body: JSON.stringify({ ref: 'main', inputs: { job_id: jobId } }),
+    },
+  )
+  if (res.status === 204) {
+    await answerCallback(callbackId, '📁 Building CV + cover letter… link in 2-4 min')
+  } else {
+    await answerCallback(callbackId, 'Could not start the Drive folder')
+    await sendTg(chatId, `📁 Could not start the Drive folder (GitHub HTTP ${res.status}).`)
+  }
+}
+
+async function processCallback(cq: {
+  id: string; data?: string; message?: { chat?: { id: number } }; from?: { id: number }
+}) {
+  const chatId = cq.message?.chat?.id ?? cq.from?.id
+  const data = cq.data ?? ''
+  if (!chatId) return
+  if (data.startsWith('drive_')) {
+    await startDrivePack(chatId, cq.id, data.slice('drive_'.length))
+  } else {
+    // Other buttons are handled by the Python worker when it polls; just stop
+    // the loading spinner here.
+    await answerCallback(cq.id, '')
+  }
+}
+
 export async function POST(req: NextRequest) {
   // Telegram sends the secret_token given to setWebhook in this header. When
   // TELEGRAM_WEBHOOK_SECRET is set, anything without it is not from Telegram.
@@ -98,6 +159,18 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json()
+
+  const cq = body?.callback_query
+  if (cq?.id) {
+    const cbChat = cq.message?.chat?.id ?? cq.from?.id
+    const allowedChat = process.env.TELEGRAM_ALLOWED_CHAT_ID
+    if (allowedChat && cbChat?.toString() !== allowedChat) {
+      return NextResponse.json({ ok: true })
+    }
+    waitUntil(processCallback(cq))
+    return NextResponse.json({ ok: true })
+  }
+
   const message = body?.message
   if (!message?.text) return NextResponse.json({ ok: true })
 

@@ -1395,7 +1395,8 @@ def main() -> None:
                 if not is_stale:
                     try:
                         import telegram_notify as tg
-                        tg.send_score_alert(tg_token, tg_chat, job, breakdown, compact=tg_compact)
+                        tg.send_score_alert(tg_token, tg_chat, job, breakdown, compact=tg_compact,
+                                            job_id=job.get("job_id") or "")
                         db.mark_telegram_sent(supabase_url, supabase_key, job.get("url", ""))
                         time.sleep(0.3)
                     except Exception as exc:

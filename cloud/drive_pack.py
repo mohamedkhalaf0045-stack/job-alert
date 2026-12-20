@@ -1,0 +1,294 @@
+"""
+Drive pack: one Google Drive folder per job with a tailored CV and a cover letter.
+
+Triggered by the "📁 CV + Letter → Drive" button on Telegram job cards
+(drive-pack.yml workflow). Steps:
+
+  1. Load the job (title, company, description) and the private master CV.
+  2. Tailor the CV with cv_builder (reorder only, no invented facts) and print
+     it to an A4 PDF.
+  3. Write a cover letter with Groq from the master CV facts only; a letter
+     that adds numbers not found in the CV or the job post is rejected.
+  4. Send both to the owner's Apps Script web app (apps_script/JobFolders.gs),
+     which creates  "Job Applications/<Company> - <Title> (<date>)"  and saves
+     the CV PDF, the cover letter as a Google Doc, and the job description.
+  5. Reply in Telegram with the folder link.
+
+Public repo: logs never print CV or letter text.
+
+Env: SUPABASE_URL, SUPABASE_KEY (service role), GROQ_API_KEY,
+     DRIVE_WEBAPP_URL, DRIVE_UPLOAD_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import base64
+import json
+import os
+import re
+import sys
+import tempfile
+from datetime import datetime, timezone
+
+import requests
+
+_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _DIR)
+
+import cv_builder  # noqa: E402
+import db  # noqa: E402
+import telegram_notify as tg  # noqa: E402
+
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODEL = "openai/gpt-oss-120b"
+ROOT_FOLDER = "Job Applications"
+
+
+def _log(msg: str) -> None:
+    print(f"[drive_pack] {msg}", flush=True)
+
+
+def _env(name: str) -> str:
+    return (os.environ.get(name) or "").strip().strip("\ufeff")
+
+
+# ── Names ──────────────────────────────────────────────────────────────────────
+
+def clean_name(text: str, max_len: int = 60) -> str:
+    """Drive-safe name part: no slashes or control chars, single spaces."""
+    text = re.sub(r"[\\/:*?\"<>|\x00-\x1f]+", " ", text or "")
+    text = re.sub(r"\s+", " ", text).strip(" .-")
+    return text[:max_len].strip()
+
+
+def folder_name(job: dict, today: str | None = None) -> str:
+    """e.g. 'Acme Corp - IT Support Engineer (2026-12-20)'."""
+    today = today or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    company = clean_name(job.get("company") or "", 50) or "Company"
+    title = clean_name(job.get("title") or "", 60) or "Job"
+    return f"{company} - {title} ({today})"
+
+
+# ── Cover letter ───────────────────────────────────────────────────────────────
+
+def _cv_facts(master: dict) -> str:
+    """Plain-text CV for the letter prompt (only what the master CV says)."""
+    lines = [f"Name: {master.get('name', '')}", f"Headline: {master.get('headline', '')}",
+             f"Summary: {master.get('summary', '')}"]
+    for g in master.get("skills") or []:
+        lines.append(f"Skills - {g.get('category', '')}: {', '.join(g.get('items') or [])}")
+    for x in master.get("experience") or []:
+        lines.append(f"Experience: {x.get('title', '')} at {x.get('company', '')} ({x.get('dates', '')})")
+        lines += [f"  - {b}" for b in x.get("bullets") or []]
+    for ed in master.get("education") or []:
+        lines.append(f"Education: {ed.get('degree', '')} {ed.get('school', '')}".strip())
+    if master.get("certifications"):
+        lines.append("Certifications: " + "; ".join(master["certifications"]))
+    if master.get("languages"):
+        lines.append(f"Languages: {master['languages']}")
+    return "\n".join(lines)
+
+
+def build_letter_prompt(master: dict, job: dict) -> str:
+    return (
+        "Write the body of a cover letter for this candidate and job.\n"
+        "Rules:\n"
+        "- 3 or 4 short paragraphs, 220-320 words in total.\n"
+        "- Paragraph 1: the role and company by name, and why the candidate fits.\n"
+        "- Middle: the candidate's most relevant experience and skills for THIS job, "
+        "with concrete examples taken only from the CV.\n"
+        "- Last: a confident close asking for an interview.\n"
+        "- Use ONLY facts from the CV. Do not invent employers, tools, certificates, "
+        "years, numbers or achievements. If the job asks for something the CV lacks, "
+        "do not claim it.\n"
+        "- Plain text. No greeting line, no sign-off, no placeholders like [Company], "
+        "no markdown.\n\n"
+        f"CANDIDATE CV:\n{_cv_facts(master)}\n\n"
+        f"JOB TITLE: {job.get('title', '')}\nCOMPANY: {job.get('company', '')}\n"
+        f"LOCATION: {job.get('location', '')}\n"
+        f"JOB DESCRIPTION:\n{(job.get('description') or '(not available)')[:4000]}\n"
+    )
+
+
+def _numbers(text: str) -> set[str]:
+    return set(re.findall(r"\d+(?:\.\d+)?", (text or "").replace(",", "")))
+
+
+def clean_letter(text: str) -> str:
+    """Strip preambles, greetings, sign-offs and markdown the model may add."""
+    text = (text or "").strip()
+    text = re.sub(r"^\s*(here\s+is|here'?s|below\s+is)\b[^\n]{0,160}:\s*\n+", "", text,
+                  count=1, flags=re.I)
+    text = re.sub(r"^\s*dear\b[^\n]*\n+", "", text, count=1, flags=re.I)
+    text = re.sub(r"\n+\s*(sincerely|regards|best regards|kind regards|yours)\b.*$", "",
+                  text, flags=re.I | re.S)
+    text = text.replace("**", "").replace("__", "")
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def letter_is_safe(letter: str, master: dict, job: dict) -> bool:
+    """Reject letters that are empty, contain placeholders, or add numbers
+    that are in neither the CV nor the job post."""
+    if len(letter) < 300 or re.search(r"\[[^\]]{2,40}\]", letter):
+        return False
+    allowed = _numbers(json.dumps(master, ensure_ascii=False)) | _numbers(
+        f"{job.get('description', '')} {job.get('title', '')} {job.get('company', '')}")
+    return _numbers(letter) <= allowed
+
+
+def write_letter_body(master: dict, job: dict, groq_key: str, tries: int = 2) -> str:
+    """Letter body from Groq, or '' if Groq is unavailable or every try is unsafe."""
+    if not groq_key:
+        return ""
+    for attempt in range(1, tries + 1):
+        try:
+            resp = requests.post(
+                GROQ_URL,
+                headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                json={"model": GROQ_MODEL, "temperature": 0.4,
+                      "messages": [{"role": "user", "content": build_letter_prompt(master, job)}]},
+                timeout=90,
+            )
+            if resp.status_code != 200:
+                _log(f"Groq HTTP {resp.status_code} (try {attempt})")
+                continue
+            body = clean_letter(resp.json()["choices"][0]["message"]["content"])
+        except Exception as exc:
+            _log(f"Groq error (try {attempt}): {type(exc).__name__}")
+            continue
+        if letter_is_safe(body, master, job):
+            return body
+        _log(f"letter rejected by safety check (try {attempt})")
+    return ""
+
+
+def compose_letter(master: dict, job: dict, body: str, today: str | None = None) -> str:
+    """Full letter text for the Google Doc."""
+    today = today or datetime.now(timezone.utc).strftime("%d %B %Y")
+    contact = " | ".join(master.get("contact") or [])
+    head = [master.get("name", ""), contact, "", today, "",
+            "Hiring Manager", job.get("company") or "", "",
+            f"Re: {job.get('title') or 'Application'}", "", "Dear Hiring Manager,", ""]
+    tail = ["", "Sincerely,", master.get("name", "")]
+    return "\n".join([h for h in head if h is not None] + [body] + tail).strip() + "\n"
+
+
+def job_doc_text(job: dict) -> str:
+    return "\n".join([
+        f"{job.get('title', '')} - {job.get('company', '')}",
+        f"Location: {job.get('location', '')}",
+        f"Posted: {job.get('date_posted', '')}",
+        f"Link: {job.get('url', '')}",
+        "",
+        job.get("description") or "(Description not stored for this job.)",
+    ])
+
+
+# ── Drive upload (Apps Script web app) ────────────────────────────────────────
+
+def upload(webapp_url: str, token: str, folder: str, pdf_path: str, pdf_name: str,
+           docs: list[dict]) -> dict:
+    with open(pdf_path, "rb") as f:
+        pdf_b64 = base64.b64encode(f.read()).decode()
+    payload = {
+        "token": token,
+        "root": ROOT_FOLDER,
+        "folder": folder,
+        "files": [{"name": pdf_name, "mimeType": "application/pdf", "data": pdf_b64}],
+        "docs": docs,
+    }
+    # Apps Script answers with a 302 to googleusercontent; requests follows it
+    # with a GET, which is how the web app returns its JSON output.
+    resp = requests.post(webapp_url, json=payload, timeout=180)
+    try:
+        data = resp.json()
+    except ValueError:
+        return {"ok": False, "error": f"HTTP {resp.status_code}, not JSON (check the web app URL "
+                                      f"and that it is deployed for 'Anyone')"}
+    return data if isinstance(data, dict) else {"ok": False, "error": "bad response"}
+
+
+# ── Main ───────────────────────────────────────────────────────────────────────
+
+async def run(job_id: str) -> int:
+    supa_url = _env("SUPABASE_URL")
+    supa_key = _env("SUPABASE_SERVICE_KEY") or _env("SUPABASE_KEY")
+    groq_key = _env("GROQ_API_KEY")
+    webapp = _env("DRIVE_WEBAPP_URL")
+    token = _env("DRIVE_UPLOAD_TOKEN")
+    tg_token = _env("TELEGRAM_BOT_TOKEN")
+    chat = _env("TELEGRAM_CHAT_ID")
+
+    def reply(text: str) -> None:
+        if tg_token and chat:
+            tg.send_message(tg_token, chat, text)
+
+    if not webapp or not token:
+        _log("DRIVE_WEBAPP_URL / DRIVE_UPLOAD_TOKEN not set")
+        reply("\U0001f4c1 Drive is not connected yet: add the DRIVE_WEBAPP_URL and "
+              "DRIVE_UPLOAD_TOKEN repository secrets (see apps_script/README.md).")
+        return 1
+
+    job = db.get_job_by_id(supa_url, supa_key, job_id)
+    if not job:
+        _log(f"job {job_id} not found")
+        reply("\U0001f4c1 Could not find that job in the database.")
+        return 1
+    label = f"{job.get('title', '')} @ {job.get('company', '')}"
+
+    master = cv_builder.load_master(supa_url, supa_key)
+    if not master:
+        _log("no master CV (cv_master needs the service role key)")
+        reply("\U0001f4c1 No master CV found, so I could not build the CV.")
+        return 1
+
+    info = {"job_title": job.get("title", ""), "company": job.get("company", "")}
+    cv, tailored = cv_builder.tailor(master, info, job.get("description") or "", groq_key)
+    _log(f"CV {'tailored' if tailored else 'not tailored (Groq unavailable), using master'}")
+
+    body = write_letter_body(master, job, groq_key)
+    _log(f"cover letter {'written' if body else 'not written'}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf_name = cv_builder.file_name(cv, info)
+        pdf_path = os.path.join(tmp, pdf_name)
+        await cv_builder.render_pdf(cv, pdf_path)
+
+        company = clean_name(job.get("company") or "", 40) or "Company"
+        docs = [{"name": f"Job Description - {company}", "text": job_doc_text(job)}]
+        if body:
+            docs.insert(0, {"name": f"Cover Letter - {company}",
+                            "text": compose_letter(master, job, body)})
+        folder = folder_name(job)
+        result = upload(webapp, token, folder, pdf_path, pdf_name, docs)
+
+    if not result.get("ok"):
+        _log(f"upload failed: {result.get('error')}")
+        reply(f"\U0001f4c1 Drive upload failed for {label}: {result.get('error')}")
+        return 1
+
+    url = result.get("folderUrl", "")
+    _log("uploaded")
+    notes = []
+    if not tailored:
+        notes.append("CV is your master CV (AI tailoring was unavailable).")
+    if not body:
+        notes.append("Cover letter could not be written this time; press the button again later.")
+    reply("\U0001f4c1 Drive folder ready: " + label + "\n"
+          + ("Tailored CV (PDF) + cover letter (Google Doc) + job description\n" if body
+             else "Tailored CV (PDF) + job description\n")
+          + "\n".join(notes) + ("\n" if notes else "") + url)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    p = argparse.ArgumentParser(description="Build a Drive folder with CV + cover letter for a job")
+    p.add_argument("--job-id", required=True)
+    args = p.parse_args()
+    sys.exit(asyncio.run(run(args.job_id.strip())))

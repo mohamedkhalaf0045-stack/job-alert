@@ -139,6 +139,26 @@ _GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 _GROQ_MODEL    = "openai/gpt-oss-120b"
 
 
+def _start_drive_pack(job_id: str) -> bool:
+    """Dispatch drive-pack.yml (tailored CV + cover letter → Google Drive)."""
+    import re
+    token = (os.environ.get("GH_TOKEN") or "").strip()
+    repo  = (os.environ.get("GITHUB_REPOSITORY") or "mohamedkhalaf0045-stack/job-alert").strip()
+    if not token or not re.fullmatch(r"[A-Za-z0-9_-]{1,56}", job_id or ""):
+        return False
+    try:
+        resp = _http.post(
+            f"https://api.github.com/repos/{repo}/actions/workflows/drive-pack.yml/dispatches",
+            headers={"Authorization": f"Bearer {token}",
+                     "Accept": "application/vnd.github+json"},
+            json={"ref": "main", "inputs": {"job_id": job_id}},
+            timeout=20,
+        )
+        return resp.status_code == 204
+    except Exception:
+        return False
+
+
 def _groq_quick_score(groq_key: str, job: dict) -> str:
     """Call Groq on-demand and return a formatted score reply for Telegram.
 
@@ -450,6 +470,25 @@ def main() -> None:
                             "It will generate tailored CVs for all high-scoring jobs automatically.",
                         )
                         _log(f"Tailored CV not in DB yet for job_id={job_id} — sent instructions")
+
+                elif data.startswith("drive_"):
+                    # 📁 CV + Letter → Drive (normally handled instantly by the
+                    # Vercel webhook; this is the polling-mode fallback).
+                    job_id = data[len("drive_"):]
+                    started = _start_drive_pack(job_id)
+                    tg.answer_callback_query(
+                        tg_token, cb["callback_query_id"],
+                        text=("📁 Building CV + cover letter…" if started
+                              else "Could not start the Drive folder"),
+                    )
+                    tg.send_message(
+                        tg_token, cb["chat_id"],
+                        ("📁 Building your tailored CV + cover letter in Google Drive. "
+                         "The link follows in a few minutes." if started else
+                         "📁 Could not start the Drive folder workflow (GH_TOKEN missing "
+                         "or GitHub refused). Run 'Drive Pack' from the Actions tab instead."),
+                    )
+                    _log(f"Drive pack {'started' if started else 'NOT started'} job_id={job_id}")
 
                 elif data.startswith("analyze_"):
                     job_id  = data[len("analyze_"):]

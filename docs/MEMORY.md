@@ -117,6 +117,23 @@ Last updated: 2026-12-20
 - Ideas not built yet: apply queue with daily limit, Greenhouse/Lever company forms,
   editing the master CV from the app.
 
+## Drive pack (CV + cover letter → Google Drive)
+- Every Telegram job card (worker, enricher/Fast Lane score alerts, score updates) has a
+  **📁 CV + Letter → Drive** button (`drive_<job_id>`; shared `telegram_notify.job_keyboard`).
+  Ids too long for Telegram's 64-byte callback data (sha256 ids of non-LinkedIn jobs) get no
+  buttons, otherwise Telegram rejects the whole message.
+- Press → Vercel webhook (`web/src/app/api/telegram/webhook`, `callback_query`) dispatches
+  `drive-pack.yml` with `GH_PAT`. Polling fallback: `worker.py` dispatches it with the
+  workflow's `GH_TOKEN` (job-alert.yml has `actions: write`).
+- `cloud/drive_pack.py`: tailored CV PDF (cv_builder) + Groq cover letter from master-CV facts
+  only (rejected if it adds numbers not in the CV/job post, or has placeholders; 2 tries) →
+  owner's Apps Script web app (`apps_script/JobFolders.gs`) creates
+  `My Drive/Job Applications/<Company> - <Title> (<date>)` with the PDF, the letter as a Google
+  Doc and the job description; bot replies with the folder link. No workflow artifacts (public repo).
+- Owner setup (2026-12-20, not done yet): deploy the Apps Script per `apps_script/README.md`,
+  then repo secrets `DRIVE_WEBAPP_URL` + `DRIVE_UPLOAD_TOKEN`. Webhook path also needs a valid
+  `GH_PAT` in Vercel (the leaked one must be replaced anyway).
+
 ## Planned work (not started)
 Code cleanup plan (owner asked for plan first): stage 0 inventory → 1 tidy root
 (docs/, dead files like empty `gh`, `check_scores.py`, tracked `tsbuildinfo`) →
@@ -275,3 +292,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-20: Issue #115 closed: 1 LinkedIn late listing (Anotech DevOps Integration Engineer 15h, loose IT Engineer match, 4 scans + Fast Lane missed). Gap Monitor 06:15/09:15 crons skipped, dispatched at 09:20.
 - 2026-12-20: Owner chose "Allow Supabase update": added `Accounts Payable`, `Accounts Receivable`, `Solutions Architect`, `Financial Reporting` to `setting_fast_keywords` (24 total). Recurring non-fast titles since #65/#81. The Fast Lane reads the setting every cycle, so it applies without a restart.
 - 2026-12-20: Owner chose "Remove broken keyword": removed `and Process Coordinator` from `setting_keywords` (47 left).
+- 2026-12-20: Owner asked for a Telegram button that builds a tailored CV + cover letter in a Google Drive folder per job; chose Apps Script access and a Google Doc letter. Built the Drive pack (see section).

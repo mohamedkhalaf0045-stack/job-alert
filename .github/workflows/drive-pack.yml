@@ -1,0 +1,53 @@
+name: Drive Pack
+
+# Started by the "📁 CV + Letter → Drive" button on Telegram job cards
+# (web/src/app/api/telegram/webhook, or cloud/worker.py when the bot polls).
+# Builds a tailored CV PDF + cover letter and saves them in a Google Drive
+# folder through the owner's Apps Script (see apps_script/README.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: 'Job ID (from the Supabase jobs table)'
+        required: true
+        type: string
+
+concurrency:
+  group: drive-pack-${{ inputs.job_id }}
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r cloud/requirements.txt
+          playwright install --with-deps chromium
+
+      - name: Build CV + cover letter and upload to Drive
+        env:
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          # cv_master is service_role only
+          SUPABASE_KEY:         ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GROQ_API_KEY:         ${{ secrets.GROQ_API_KEY }}
+          DRIVE_WEBAPP_URL:     ${{ secrets.DRIVE_WEBAPP_URL }}
+          DRIVE_UPLOAD_TOKEN:   ${{ secrets.DRIVE_UPLOAD_TOKEN }}
+          TELEGRAM_BOT_TOKEN:   ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID:     ${{ secrets.TELEGRAM_CHAT_ID }}
+          JOB_ID:               ${{ inputs.job_id }}
+        # No artifact upload: the repo is public and the files hold contact details.
+        run: python cloud/drive_pack.py --job-id "$JOB_ID"

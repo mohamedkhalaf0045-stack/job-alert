@@ -13,6 +13,10 @@ concurrency:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+permissions:
+  contents: read
+  actions: write   # worker starts drive-pack.yml for the Telegram Drive button
+
 jobs:
   scan:
     name: Scan LinkedIn & Indeed
@@ -40,6 +44,7 @@ jobs:
       - name: Run job alert worker
         run: python cloud/worker.py
         env:
+          GH_TOKEN:            ${{ github.token }}
           SUPABASE_URL:        ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY:        ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TELEGRAM_BOT_TOKEN:  ${{ secrets.TELEGRAM_BOT_TOKEN }}
