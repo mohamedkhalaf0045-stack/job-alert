@@ -180,7 +180,9 @@ def tailor(master: dict, job: dict, description: str, groq_key: str,
         return requests.post(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+            # JSON mode: gpt-oss-20b otherwise often answers without the plan
             json={"model": model, "temperature": 0.2,
+                  "response_format": {"type": "json_object"},
                   "messages": [{"role": "user", "content": prompt}]},
             timeout=timeout,
         )
