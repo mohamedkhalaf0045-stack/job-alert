@@ -39,10 +39,11 @@ Last updated: 2026-12-20
 ## Key settings (bot_state)
 - `setting_keywords`: 25 scan keywords (incl. IT Engineer, IT Officer, IT Executive,
   IT Service Delivery, System Engineer, Cloud Security Engineer added 2026-10-08).
-- `setting_fast_keywords`: 20 keywords (17 set 2026-10-10; `Information Security` added 2026-10-14;
-  `Cloud Engineer` + `Cyber Security` added 2026-10-26, all at the owner's request).
+- `setting_fast_keywords`: 24 keywords (17 set 2026-10-10; `Information Security` added 2026-10-14;
+  `Cloud Engineer` + `Cyber Security` added 2026-10-26; `Accounts Payable`, `Accounts Receivable`,
+  `Solutions Architect`, `Financial Reporting` added 2026-12-20, all at the owner's request).
 - `setting_fast_locations`: not set, so the code default applies: UAE, Egypt, Oman
-  (Oman added 2026-10-12 to match `setting_location`; 20 x 3 = 60 queries/cycle).
+  (Oman added 2026-10-12 to match `setting_location`; 24 x 3 = 72 queries/cycle).
 - `setting_llm_min_score` = 5 (owner was asked about raising to 6; unanswered).
 - `setting_alert_max_age_hours` = 24 (default).
 
@@ -271,3 +272,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-19: Issue #113 closed: 4 new (IT Manager keyword_gap left alone; IT Technician 20h + Help Desk 14h LinkedIn late listings, 3-4 scans missed; Remote IT Technician 7h, 1 scan missed). Gap Monitor 06:15/09:15 crons skipped, dispatched at 09:20.
 - 2026-12-19: Issue #114 closed: 2 LinkedIn late listings (ZainTECH M365 engineer 31h, Grosvenor House IT Officer 30h; 6 scans + Fast Lane missed). Main scan on time all day.
 - 2026-12-20: Issue #115 closed: 1 LinkedIn late listing (Anotech DevOps Integration Engineer 15h, loose IT Engineer match, 4 scans + Fast Lane missed). Gap Monitor 06:15/09:15 crons skipped, dispatched at 09:20.
+- 2026-12-20: Owner chose "Allow Supabase update": added `Accounts Payable`, `Accounts Receivable`, `Solutions Architect`, `Financial Reporting` to `setting_fast_keywords` (24 total). Recurring non-fast titles since #65/#81. The Fast Lane reads the setting every cycle, so it applies without a restart.
