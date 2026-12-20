@@ -429,63 +429,24 @@ def main() -> None:
             for cb in tg.extract_callbacks(updates):
                 data = cb["data"]
 
-                if data.startswith("cover_"):
-                    job_id = data[len("cover_"):]
-                    cover  = db.get_cover_letter(supabase_url, supabase_key, job_id)
-                    # Best-effort button acknowledgement (may be ignored after 30 s)
-                    tg.answer_callback_query(tg_token, cb["callback_query_id"])
-                    if cover:
-                        tg.send_message(
-                            tg_token, cb["chat_id"],
-                            "\U0001f4dd Cover Letter Draft\n\n" + cover,
-                        )
-                        _log(f"Sent cover letter for job_id={job_id}")
-                    else:
-                        tg.send_message(
-                            tg_token, cb["chat_id"],
-                            "\U0001f4dd Cover letter not ready yet for this job.\n\n"
-                            "Make sure Ollama is running on your laptop, then run:\n"
-                            "python cloud/enricher.py --limit 30\n\n"
-                            "It will generate cover letters for all high-scoring jobs automatically.",
-                        )
-                        _log(f"Cover letter not in DB yet for job_id={job_id} — sent instructions")
-
-                elif data.startswith("cv_"):
-                    job_id = data[len("cv_"):]
-                    cv_draft = db.get_tailored_cv(supabase_url, supabase_key, job_id)
-                    # Best-effort button acknowledgement (may be ignored after 30 s)
-                    tg.answer_callback_query(tg_token, cb["callback_query_id"])
-                    if cv_draft:
-                        tg.send_message(
-                            tg_token, cb["chat_id"],
-                            "\U0001f4c4 Tailored CV Draft\n\n" + cv_draft,
-                        )
-                        _log(f"Sent tailored CV for job_id={job_id}")
-                    else:
-                        tg.send_message(
-                            tg_token, cb["chat_id"],
-                            "\U0001f4c4 Tailored CV not ready yet for this job.\n\n"
-                            "Make sure Ollama is running on your laptop, then run:\n"
-                            "python cloud/enricher.py --limit 30\n\n"
-                            "It will generate tailored CVs for all high-scoring jobs automatically.",
-                        )
-                        _log(f"Tailored CV not in DB yet for job_id={job_id} — sent instructions")
-
-                elif data.startswith("drive_"):
-                    # 📁 CV + Letter → Drive (normally handled instantly by the
-                    # Vercel webhook; this is the polling-mode fallback).
-                    job_id = data[len("drive_"):]
+                if data.startswith(("drive_", "cover_", "cv_")):
+                    # 📁 CV + Cover Letter: create both on demand (drive_pack.py).
+                    # cover_/cv_ come from older cards; they used to show drafts the
+                    # PC pre-generated, which is now off (owner, 2026-12-20).
+                    # Normally the Vercel webhook handles presses instantly; this
+                    # is the polling-mode fallback.
+                    job_id = data.split("_", 1)[1]
                     started = _start_drive_pack(job_id)
                     tg.answer_callback_query(
                         tg_token, cb["callback_query_id"],
-                        text=("📁 Building CV + cover letter…" if started
-                              else "Could not start the Drive folder"),
+                        text=("📁 Creating CV + cover letter…" if started
+                              else "Could not start it"),
                     )
                     tg.send_message(
                         tg_token, cb["chat_id"],
-                        ("📁 Building your tailored CV + cover letter in Google Drive. "
-                         "The link follows in a few minutes." if started else
-                         "📁 Could not start the Drive folder workflow (GH_TOKEN missing "
+                        ("📁 Creating your tailored CV + cover letter. They arrive in a "
+                         "few minutes." if started else
+                         "📁 Could not start the CV + cover letter workflow (GH_TOKEN missing "
                          "or GitHub refused). Run 'Drive Pack' from the Actions tab instead."),
                     )
                     _log(f"Drive pack {'started' if started else 'NOT started'} job_id={job_id}")

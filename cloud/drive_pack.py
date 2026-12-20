@@ -1,7 +1,7 @@
 """
 Drive pack: one Google Drive folder per job with a tailored CV and a cover letter.
 
-Triggered by the "📁 CV + Letter → Drive" button on Telegram job cards
+Triggered by the "📁 CV + Cover Letter" button on Telegram job cards
 (drive-pack.yml workflow). Steps:
 
   1. Load the job (title, company, description) and the private master CV.

@@ -1,6 +1,6 @@
 # Drive folders for job applications
 
-The **📁 CV + Letter → Drive** button on each Telegram job card makes a folder in
+The **📁 CV + Cover Letter** button on each Telegram job card makes a folder in
 your Google Drive with a tailored CV (PDF), an editable cover letter (Google
 Doc) and the job description:
 
@@ -58,7 +58,7 @@ repository secret**:
 | `DRIVE_WEBAPP_URL` | the Web app URL from step 4 |
 | `DRIVE_UPLOAD_TOKEN` | the same random string as `UPLOAD_TOKEN` |
 
-That's it. Press **📁 CV + Letter → Drive** on a job card. The bot replies with
+That's it. Press **📁 CV + Cover Letter** on a job card. The bot replies with
 the folder link after 2-4 minutes.
 
 ## Notes

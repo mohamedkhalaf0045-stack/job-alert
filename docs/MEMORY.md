@@ -118,8 +118,12 @@ Last updated: 2026-12-20
   editing the master CV from the app.
 
 ## Drive pack (CV + cover letter → Google Drive)
-- Every Telegram job card (worker, enricher/Fast Lane score alerts, score updates) has a
-  **📁 CV + Letter → Drive** button (`drive_<job_id>`; shared `telegram_notify.job_keyboard`).
+- Every Telegram job card (worker, enricher/Fast Lane score alerts, score updates) has ONE
+  creation button, **📁 CV + Cover Letter** (`drive_<job_id>`; shared `telegram_notify.job_keyboard`),
+  plus Analyze (worker cards) and 👍/👎. Owner rule (2026-12-20): create only when pressed, never
+  automatically. The old Cover Letter / Tailored CV buttons were removed; presses on old cards
+  (`cover_`/`cv_`) also start the on-demand build. Enricher pre-generation is off
+  (`--cover-letter-threshold` / `--tailored-cv-threshold` default 0).
   Ids too long for Telegram's 64-byte callback data (sha256 ids of non-LinkedIn jobs) get no
   buttons, otherwise Telegram rejects the whole message.
 - Press → Vercel webhook (`web/src/app/api/telegram/webhook`, `callback_query`) dispatches
@@ -294,3 +298,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-20: Owner chose "Allow Supabase update": added `Accounts Payable`, `Accounts Receivable`, `Solutions Architect`, `Financial Reporting` to `setting_fast_keywords` (24 total). Recurring non-fast titles since #65/#81. The Fast Lane reads the setting every cycle, so it applies without a restart.
 - 2026-12-20: Owner chose "Remove broken keyword": removed `and Process Coordinator` from `setting_keywords` (47 left).
 - 2026-12-20: Owner asked for a Telegram button that builds a tailored CV + cover letter in a Google Drive folder per job; chose Apps Script access and a Google Doc letter. Built the Drive pack (see section).
+- 2026-12-20: Owner: "button when I press, not automatic" → one 📁 CV + Cover Letter button per card, old draft buttons removed, enricher auto cover letters / tailored CVs off by default.

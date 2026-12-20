@@ -812,7 +812,9 @@ def crewai_score(
 
 # ── Cover-letter generation (Phase 5) ─────────────────────────────────────────
 
-DEFAULT_COVER_LETTER_THRESHOLD = 7   # only generate for jobs scoring this or higher
+# 0 = off (owner, 2026-12-20): CV + cover letter are made only on demand by the
+# Telegram '📁 CV + Cover Letter' button (drive_pack.py). Pass a score to opt in.
+DEFAULT_COVER_LETTER_THRESHOLD = 0   # >0: generate for jobs scoring this or higher
 DEFAULT_COVER_LETTER_PER_RUN   = 3   # cap so a 60-job backfill doesn't take 1h
 
 
@@ -879,7 +881,7 @@ def generate_cover_letter(job: dict, description: str, profile: str,
 
 # ── Tailored CV generation ────────────────────────────────────────────────────
 
-DEFAULT_TAILORED_CV_THRESHOLD = 7   # only generate for jobs scoring >= this
+DEFAULT_TAILORED_CV_THRESHOLD = 0   # off by default, see DEFAULT_COVER_LETTER_THRESHOLD
 DEFAULT_TAILORED_CV_PER_RUN   = 3   # cap per run so a backfill doesn't take forever
 
 

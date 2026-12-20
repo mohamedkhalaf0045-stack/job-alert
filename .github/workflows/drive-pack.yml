@@ -1,6 +1,6 @@
 name: Drive Pack
 
-# Started by the "📁 CV + Letter → Drive" button on Telegram job cards
+# Started by the "📁 CV + Cover Letter" button on Telegram job cards
 # (web/src/app/api/telegram/webhook, or cloud/worker.py when the bot polls).
 # Builds a tailored CV PDF + cover letter and saves them in a Google Drive
 # folder through the owner's Apps Script (see apps_script/README.md).

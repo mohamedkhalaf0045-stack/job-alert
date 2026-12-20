@@ -103,7 +103,7 @@ async function answerCallback(callbackId: string, text: string) {
   })
 }
 
-/** 📁 CV + Letter → Drive: start the drive-pack workflow for this job. */
+/** 📁 CV + Cover Letter: start the drive-pack workflow for this job. */
 async function startDrivePack(chatId: number, callbackId: string, jobId: string) {
   if (!JOB_ID_RE.test(jobId)) {
     await answerCallback(callbackId, 'Invalid job id')
@@ -128,7 +128,7 @@ async function startDrivePack(chatId: number, callbackId: string, jobId: string)
     },
   )
   if (res.status === 204) {
-    await answerCallback(callbackId, '📁 Building CV + cover letter… link in 2-4 min')
+    await answerCallback(callbackId, '📁 Creating CV + cover letter… ready in 2-4 min')
   } else {
     await answerCallback(callbackId, 'Could not start the Drive folder')
     await sendTg(chatId, `📁 Could not start the Drive folder (GitHub HTTP ${res.status}).`)
@@ -141,8 +141,11 @@ async function processCallback(cq: {
   const chatId = cq.message?.chat?.id ?? cq.from?.id
   const data = cq.data ?? ''
   if (!chatId) return
-  if (data.startsWith('drive_')) {
-    await startDrivePack(chatId, cq.id, data.slice('drive_'.length))
+  // 📁 CV + Cover Letter. cover_/cv_ come from older cards and now create on
+  // demand too (pre-generated drafts are off).
+  const m = /^(drive|cover|cv)_(.+)$/.exec(data)
+  if (m) {
+    await startDrivePack(chatId, cq.id, m[2])
   } else {
     // Other buttons are handled by the Python worker when it polls; just stop
     // the loading spinner here.

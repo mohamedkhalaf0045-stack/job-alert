@@ -18,15 +18,14 @@ _LONGEST_PREFIX = "analyze_"
 def job_keyboard(job_id: str, analyze: bool = False) -> dict | None:
     """Inline keyboard shared by every job card, or None if job_id can't fit.
 
-    '📁 CV + Letter → Drive' (drive_<id>) builds a tailored CV + cover letter
-    in a Google Drive folder for this job (drive-pack workflow).
+    '📁 CV + Cover Letter' (drive_<id>) creates a tailored CV + cover letter
+    for this job only when pressed (drive-pack workflow → Google Drive folder,
+    or the Telegram chat if Drive is not connected). Nothing is pre-generated.
     """
     if not job_id or len((_LONGEST_PREFIX + job_id).encode()) > _CALLBACK_MAX:
         return None
     rows = [
-        [{"text": "\U0001f4dd Cover Letter", "callback_data": f"cover_{job_id}"},
-         {"text": "\U0001f4c4 Tailored CV",  "callback_data": f"cv_{job_id}"}],
-        [{"text": "\U0001f4c1 CV + Letter \u2192 Drive", "callback_data": f"drive_{job_id}"}],
+        [{"text": "\U0001f4c1 CV + Cover Letter", "callback_data": f"drive_{job_id}"}],
     ]
     if analyze:
         rows.append([{"text": "\U0001f50d Analyze", "callback_data": f"analyze_{job_id}"}])

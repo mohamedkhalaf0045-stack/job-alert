@@ -97,6 +97,8 @@ def test_keyboard_has_drive_button():
     kb = tg.job_keyboard("4503043718")
     datas = [b["callback_data"] for row in kb["inline_keyboard"] for b in row]
     assert "drive_4503043718" in datas
+    # one on-demand creation button; the old pre-generated draft buttons are gone
+    assert not any(d.startswith(("cover_", "cv_")) for d in datas)
     assert all(len(d.encode()) <= 64 for d in datas)
 
 
