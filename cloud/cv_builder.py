@@ -180,9 +180,10 @@ def tailor(master: dict, job: dict, description: str, groq_key: str,
         return requests.post(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-            # JSON mode: gpt-oss-20b otherwise often answers without the plan
-            json={"model": model, "temperature": 0.2,
-                  "response_format": {"type": "json_object"},
+            # gpt-oss models reason before answering; low effort + room for the
+            # answer, or gpt-oss-20b returns no plan (JSON mode gave HTTP 400)
+            json={"model": model, "temperature": 0.2, "reasoning_effort": "low",
+                  "max_completion_tokens": 4096,
                   "messages": [{"role": "user", "content": prompt}]},
             timeout=timeout,
         )
@@ -210,7 +211,8 @@ def tailor(master: dict, job: dict, description: str, groq_key: str,
             continue
         if plan:
             return apply_tailoring(master, plan), True
-        print(f"[cv_builder] {model}: no JSON plan in the answer", flush=True)
+        print(f"[cv_builder] {model}: no JSON plan in the answer ({len(text or '')} chars)",
+              flush=True)
     return copy.deepcopy(master), False
 
 
