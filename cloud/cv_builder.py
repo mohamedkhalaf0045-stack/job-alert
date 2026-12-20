@@ -393,10 +393,12 @@ async def render_pdf(cv: dict, out_path: str, browser=None) -> str:
     return out_path
 
 
-def file_name(cv: dict, job: dict) -> str:
-    """e.g. Mohamed_Khalaf_CV_YAS_Projects.pdf (LinkedIn shows this name)."""
-    def slug(s: str) -> str:
-        return re.sub(r"[^A-Za-z0-9]+", "_", s or "").strip("_")
-    name = slug(" ".join((cv.get("name") or "CV").split()[:2]).title())
-    company = slug(job.get("company", ""))[:30]
-    return f"{name}_CV{'_' + company if company else ''}.pdf"
+def file_name(cv: dict, job: dict | None = None) -> str:
+    """'<First Last> Resume.pdf', e.g. 'Sam Example Resume.pdf'.
+
+    Owner rule (2026-12-20): never put the job title or company in the file
+    name (employers and LinkedIn see it). `job` is kept for old callers.
+    """
+    words = re.sub(r"[^A-Za-z\u0600-\u06FF ]+", " ", cv.get("name") or "").split()[:2]
+    name = " ".join(w.capitalize() for w in words) or "My"
+    return f"{name} Resume.pdf"

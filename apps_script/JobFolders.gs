@@ -3,7 +3,7 @@
  * "Drive pack" workflow and saves them in your Google Drive.
  *
  * Creates:  My Drive / Job Applications / <Company> - <Title> (<date>) /
- *             <Name>_CV_<Company>.pdf
+ *             <First Last> Resume.pdf
  *             Cover Letter - <Company>      (Google Doc, editable)
  *             Job Description - <Company>   (Google Doc)
  *

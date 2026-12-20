@@ -58,7 +58,9 @@ def test_render_html_escapes_and_has_sections():
 
 
 def test_file_name():
-    assert cb.file_name(MASTER, {"company": "YAS Projects LLC"}) == "Sam_Example_CV_YAS_Projects_LLC.pdf"
+    # no job title / company in the name (owner rule)
+    assert cb.file_name(MASTER, {"company": "YAS Projects LLC"}) == "Sam Example Resume.pdf"
+    assert cb.file_name({"name": "SAM  EXAMPLE middle"}) == "Sam Example Resume.pdf"
 
 
 LOCAL_MASTER = dict(MASTER, contact_extra="UAE Residence", contact_by_country={
