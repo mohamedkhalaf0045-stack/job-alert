@@ -135,9 +135,12 @@ Last updated: 2026-12-20
   `My Drive/Job Applications/<Company> - <Title> (<date>)` with the PDF, the letter as a Google
   Doc and the job description; bot replies with the folder link. No workflow artifacts (public repo).
   If Drive is not connected or the upload fails, the CV PDF + letter are sent to the Telegram chat instead.
-- Owner setup (2026-12-20, not done yet): deploy the Apps Script per `apps_script/README.md`,
-  then repo secrets `DRIVE_WEBAPP_URL` + `DRIVE_UPLOAD_TOKEN`. Webhook path also needs a valid
-  `GH_PAT` in Vercel (the leaked one must be replaced anyway).
+- Drive connected 2026-12-20 (owner deployed the Apps Script and set `DRIVE_WEBAPP_URL` +
+  `DRIVE_UPLOAD_TOKEN`; first upload OK at 11:0x UTC). Letter model order: gpt-oss-120b →
+  gpt-oss-20b → llama-3.3-70b (separate Groq quotas; the enricher often uses up 120b).
+- OPEN: button presses did not start a run on 2026-12-20 (no drive-pack run after the test card).
+  Webhook path needs a valid `GH_PAT` in Vercel (the leaked one must be replaced anyway); in
+  polling mode the press waits for the next main scan.
 
 ## Planned work (not started)
 Code cleanup plan (owner asked for plan first): stage 0 inventory → 1 tidy root

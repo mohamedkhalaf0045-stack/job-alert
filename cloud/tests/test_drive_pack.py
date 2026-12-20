@@ -65,7 +65,7 @@ def test_write_letter_uses_first_safe_answer():
     responses = [mock.Mock(status_code=200, json=mock.Mock(return_value=bad)),
                  mock.Mock(status_code=200, json=mock.Mock(return_value=good))]
     with mock.patch.object(dp.requests, "post", side_effect=responses) as post:
-        assert dp.write_letter_body(MASTER, JOB, "key") == BODY
+        assert dp.write_letter_body(MASTER, JOB, "key", models=("m",)) == BODY
     assert post.call_count == 2
 
 
@@ -75,15 +75,26 @@ def test_write_letter_waits_after_rate_limit():
         return_value={"choices": [{"message": {"content": BODY}}]}))
     waits = []
     with mock.patch.object(dp.requests, "post", side_effect=[limited, good]):
-        assert dp.write_letter_body(MASTER, JOB, "key", sleep=waits.append) == BODY
+        assert dp.write_letter_body(MASTER, JOB, "key", sleep=waits.append, models=("m",)) == BODY
     assert waits == [13.0]
 
 
-def test_write_letter_stops_on_daily_limit():
+def test_write_letter_falls_back_to_next_model_on_daily_limit():
+    limited = mock.Mock(status_code=429, headers={"retry-after": "3600"})
+    good = mock.Mock(status_code=200, json=mock.Mock(
+        return_value={"choices": [{"message": {"content": BODY}}]}))
+    with mock.patch.object(dp.requests, "post", side_effect=[limited, good]) as post:
+        assert dp.write_letter_body(MASTER, JOB, "key", sleep=lambda s: None,
+                                    models=("big", "small")) == BODY
+    assert [c.kwargs["json"]["model"] for c in post.call_args_list] == ["big", "small"]
+
+
+def test_write_letter_gives_up_when_every_model_is_out_of_quota():
     limited = mock.Mock(status_code=429, headers={"retry-after": "3600"})
     with mock.patch.object(dp.requests, "post", return_value=limited) as post:
-        assert dp.write_letter_body(MASTER, JOB, "key", sleep=lambda s: None) == ""
-    assert post.call_count == 1
+        assert dp.write_letter_body(MASTER, JOB, "key", sleep=lambda s: None,
+                                    models=("big", "small")) == ""
+    assert post.call_count == 2
 
 
 def test_compose_letter_has_header_and_signoff():

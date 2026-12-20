@@ -44,6 +44,9 @@ import telegram_notify as tg  # noqa: E402
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODEL = "openai/gpt-oss-120b"
+# Separate free-tier limits per model: when the big model is out of quota
+# (the enricher uses it all day), the letter falls back to the smaller one.
+GROQ_FALLBACK_MODELS = ("openai/gpt-oss-20b", "llama-3.3-70b-versatile")
 ROOT_FOLDER = "Job Applications"
 
 
@@ -152,43 +155,51 @@ def _rate_wait(resp) -> float:
 
 
 def write_letter_body(master: dict, job: dict, groq_key: str, tries: int = 3,
-                      sleep=None) -> str:
+                      sleep=None, models=None) -> str:
     """Letter body from Groq, or '' if Groq is unavailable or every try is unsafe.
 
-    The CV tailoring call just before usually uses most of the free tier's
-    per-minute tokens, so a 429 waits for the reset instead of failing.
+    A short 429 (per-minute limit, usually right after the CV tailoring call)
+    waits and retries; a long one (daily quota) moves to the next model.
     """
     import time
     sleep = sleep or time.sleep
     if not groq_key:
         return ""
-    for attempt in range(1, tries + 1):
-        try:
-            resp = requests.post(
-                GROQ_URL,
-                headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                json={"model": GROQ_MODEL, "temperature": 0.4,
-                      "messages": [{"role": "user", "content": build_letter_prompt(master, job)}]},
-                timeout=90,
-            )
-            if resp.status_code == 429 and attempt < tries:
-                wait = _rate_wait(resp)
-                if not wait:
-                    _log("Groq daily limit reached")
-                    return ""
-                _log(f"Groq rate limit, waiting {wait:.0f}s (try {attempt})")
-                sleep(wait)
+    for model in models or (GROQ_MODEL,) + GROQ_FALLBACK_MODELS:
+        for attempt in range(1, tries + 1):
+            try:
+                resp = requests.post(
+                    GROQ_URL,
+                    headers={"Authorization": f"Bearer {groq_key}",
+                             "Content-Type": "application/json"},
+                    json={"model": model, "temperature": 0.4,
+                          "messages": [{"role": "user",
+                                        "content": build_letter_prompt(master, job)}]},
+                    timeout=90,
+                )
+                if resp.status_code == 429:
+                    wait = _rate_wait(resp)
+                    if not wait:
+                        _log(f"{model}: quota used up (retry-after "
+                             f"{resp.headers.get('retry-after', '?')}s), trying next model")
+                        break
+                    if attempt < tries:
+                        _log(f"{model}: rate limit, waiting {wait:.0f}s (try {attempt})")
+                        sleep(wait)
+                    continue
+                if resp.status_code != 200:
+                    _log(f"{model}: HTTP {resp.status_code} (try {attempt})")
+                    if resp.status_code in (400, 404):   # model not available
+                        break
+                    continue
+                body = clean_letter(resp.json()["choices"][0]["message"]["content"])
+            except Exception as exc:
+                _log(f"{model}: error (try {attempt}): {type(exc).__name__}")
                 continue
-            if resp.status_code != 200:
-                _log(f"Groq HTTP {resp.status_code} (try {attempt})")
-                continue
-            body = clean_letter(resp.json()["choices"][0]["message"]["content"])
-        except Exception as exc:
-            _log(f"Groq error (try {attempt}): {type(exc).__name__}")
-            continue
-        if letter_is_safe(body, master, job):
-            return body
-        _log(f"letter rejected by safety check (try {attempt})")
+            if letter_is_safe(body, master, job):
+                _log(f"letter written with {model}")
+                return body
+            _log(f"{model}: letter rejected by safety check (try {attempt})")
     return ""
 
 
