@@ -152,3 +152,10 @@ def test_cv_tailor_waits_on_short_rate_limit():
         _, tailored = cv_builder.tailor(MASTER, JOB, "desc", "key", sleep=waits.append)
     assert tailored and waits == [10.0]
     assert post.call_args_list[1].kwargs["json"]["model"] == cv_builder.TAILOR_MODELS[0]
+
+
+def test_parse_plan_repairs_small_model_json():
+    import cv_builder
+    text = '```json\n{"skill_items": {0: [1, 0],}, "cert_order": [0,],}\n```'
+    assert cv_builder.parse_plan(text) == {"skill_items": {"0": [1, 0]}, "cert_order": [0]}
+    assert cv_builder.parse_plan("no plan here") is None

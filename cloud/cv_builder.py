@@ -157,6 +157,24 @@ def build_tailor_prompt(master: dict, job: dict, description: str) -> str:
     )
 
 
+def parse_plan(text: str) -> dict | None:
+    """The model's JSON plan, repairing what smaller models get wrong:
+    code fences, unquoted number keys ({0: [...]}), trailing commas."""
+    m = re.search(r"\{.*\}", text or "", re.S)
+    if not m:
+        return None
+    raw = m.group(0)
+    for candidate in (raw,
+                      re.sub(r",\s*([}\]])", r"\1",
+                             re.sub(r"([{,]\s*)(\d+)\s*:", r'\1"\2":', raw))):
+        try:
+            plan = json.loads(candidate)
+            return plan if isinstance(plan, dict) else None
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
 # Each Groq model has its own free-tier quota; the enricher often uses up the
 # big one, so fall back to the small one. Tailoring stays safe on any model:
 # it only reorders by index and rejects invented numbers (apply_tailoring).
@@ -204,8 +222,7 @@ def tailor(master: dict, job: dict, description: str, groq_key: str,
                 print(f"[cv_builder] {model}: HTTP {resp.status_code}", flush=True)
                 continue
             text = resp.json()["choices"][0]["message"]["content"]
-            m = re.search(r"\{.*\}", text, re.S)
-            plan = json.loads(m.group(0)) if m else None
+            plan = parse_plan(text)
         except Exception as exc:
             print(f"[cv_builder] {model}: {type(exc).__name__}", flush=True)
             continue
