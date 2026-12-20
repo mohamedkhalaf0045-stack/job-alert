@@ -37,8 +37,9 @@ Last updated: 2026-12-20
 | Supabase | project `xsuqhjmonzcguedekqjt` | Settings live in `bot_state` (public-readable). |
 
 ## Key settings (bot_state)
-- `setting_keywords`: 25 scan keywords (incl. IT Engineer, IT Officer, IT Executive,
-  IT Service Delivery, System Engineer, Cloud Security Engineer added 2026-10-08).
+- `setting_keywords`: 47 scan keywords as of 2026-12-20 (incl. IT Engineer, IT Officer, IT Executive,
+  IT Service Delivery, System Engineer, Cloud Security Engineer added 2026-10-08; the rest mostly
+  auto-added by the gap monitor). Broken `and Process Coordinator` removed 2026-12-20.
 - `setting_fast_keywords`: 24 keywords (17 set 2026-10-10; `Information Security` added 2026-10-14;
   `Cloud Engineer` + `Cyber Security` added 2026-10-26; `Accounts Payable`, `Accounts Receivable`,
   `Solutions Architect`, `Financial Reporting` added 2026-12-20, all at the owner's request).
@@ -245,7 +246,7 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-04: GitHub cron outage again (no scheduled runs 18:46 → 06:20 except Daily Digest); main scan 18.5h old, gap-fixer dispatched it once at 06:21. Second night in a row.
 - 2026-12-04: Issue #88 closed: 3 LinkedIn late listings (NOC/System Assurance/DevOps, 22-34h) + an IT Manager keyword_gap left alone.
 - 2026-12-05: Issue #89 closed: 4 Help AG Security Engineer posts listed late as one batch (23h, loose IT Engineer matches, 3 scans + fast lane missed). Cron normal overnight.
-- 2026-12-06: Issue #90: gap monitor auto-added the broken keyword `and Process Coordinator` (from "IT Operations and Process Coordinator"). Fixed `_suggest_keyword` to reject phrases containing a connector word (test added). The bad keyword is still in `setting_keywords` until the owner removes it. Other findings: 3 LinkedIn late listings (16-31h) + Network & Security Lead (7.4h) waiting through an 8.2h main-scan gap (02:40 -> 10:54).
+- 2026-12-06: Issue #90: gap monitor auto-added the broken keyword `and Process Coordinator` (from "IT Operations and Process Coordinator"). Fixed `_suggest_keyword` to reject phrases containing a connector word (test added). The bad keyword was removed from `setting_keywords` on 2026-12-20. Other findings: 3 LinkedIn late listings (16-31h) + Network & Security Lead (7.4h) waiting through an 8.2h main-scan gap (02:40 -> 10:54).
 - 2026-12-06: Issue #91 closed: 1 LinkedIn late listing (Senior Network Engineer, fast keyword, 11h; fast lane + 10:54 scan missed it). GitHub cron paused ~5h (13:19 → 18:33), main-scan gap 10:54 → 19:00 (8.1h).
 - 2026-12-07: Issue #92 closed: SAP Solution Architect late listing (17h, 2 scans missed) + Accounts Receivable (2h) waiting for a 6.1h main-scan gap. Both recurring non-fast titles; the `do it` fast-keyword proposal is still pending.
 - 2026-12-07: GitHub cron paused 03:15 → 09:41 (main-scan gap 01:06 → 09:45, 8.6h); gap-fixer dispatched Gap Monitor at 09:20. Issue #93 closed: 2 LinkedIn late listings (Senior IT Specialist 22h, Azure/M365 Administrator 15h; 2 scans missed each).
@@ -273,3 +274,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-19: Issue #114 closed: 2 LinkedIn late listings (ZainTECH M365 engineer 31h, Grosvenor House IT Officer 30h; 6 scans + Fast Lane missed). Main scan on time all day.
 - 2026-12-20: Issue #115 closed: 1 LinkedIn late listing (Anotech DevOps Integration Engineer 15h, loose IT Engineer match, 4 scans + Fast Lane missed). Gap Monitor 06:15/09:15 crons skipped, dispatched at 09:20.
 - 2026-12-20: Owner chose "Allow Supabase update": added `Accounts Payable`, `Accounts Receivable`, `Solutions Architect`, `Financial Reporting` to `setting_fast_keywords` (24 total). Recurring non-fast titles since #65/#81. The Fast Lane reads the setting every cycle, so it applies without a restart.
+- 2026-12-20: Owner chose "Remove broken keyword": removed `and Process Coordinator` from `setting_keywords` (47 left).
