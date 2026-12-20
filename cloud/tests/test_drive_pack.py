@@ -140,3 +140,15 @@ def test_cv_tailor_falls_back_to_small_model():
         cv, tailored = cv_builder.tailor(MASTER, JOB, "desc", "key")
     assert tailored and cv["certifications"] == ["AZ-900"]
     assert [c.kwargs["json"]["model"] for c in post.call_args_list] == list(cv_builder.TAILOR_MODELS)
+
+
+def test_cv_tailor_waits_on_short_rate_limit():
+    import cv_builder
+    limited = mock.Mock(status_code=429, headers={"retry-after": "9"})
+    good = mock.Mock(status_code=200, json=mock.Mock(return_value={
+        "choices": [{"message": {"content": '{"cert_order": [0]}'}}]}))
+    waits = []
+    with mock.patch("requests.post", side_effect=[limited, good]) as post:
+        _, tailored = cv_builder.tailor(MASTER, JOB, "desc", "key", sleep=waits.append)
+    assert tailored and waits == [10.0]
+    assert post.call_args_list[1].kwargs["json"]["model"] == cv_builder.TAILOR_MODELS[0]
