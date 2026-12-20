@@ -258,6 +258,26 @@ def upload(webapp_url: str, token: str, folder: str, pdf_path: str, pdf_name: st
     return data if isinstance(data, dict) else {"ok": False, "error": "bad response"}
 
 
+def check_telegram() -> int:
+    """How do button presses reach us? Prints the webhook host (never the token),
+    pending updates and Telegram's last delivery error."""
+    from urllib.parse import urlparse
+    token = _env("TELEGRAM_BOT_TOKEN")
+    try:
+        info = requests.get(f"https://api.telegram.org/bot{token}/getWebhookInfo",
+                            timeout=20).json().get("result") or {}
+    except Exception as exc:
+        _log(f"getWebhookInfo failed: {type(exc).__name__}")
+        return 1
+    url = info.get("url") or ""
+    _log(f"webhook: {'set -> ' + (urlparse(url).netloc + urlparse(url).path) if url else 'NOT set (polling mode)'}")
+    _log(f"pending updates: {info.get('pending_update_count')}")
+    _log(f"allowed updates: {info.get('allowed_updates') or 'default (all)'}")
+    if info.get("last_error_message"):
+        _log(f"last error: {info.get('last_error_message')} at {info.get('last_error_date')}")
+    return 0
+
+
 def send_card(job_id: str) -> int:
     """Send this job's Telegram card with the job buttons (button test)."""
     supa_key = _env("SUPABASE_SERVICE_KEY") or _env("SUPABASE_KEY")
@@ -358,7 +378,11 @@ if __name__ == "__main__":
     p.add_argument("--job-id", required=True)
     p.add_argument("--send-card", action="store_true",
                    help="only (re)send the job card with its buttons, to test the button")
+    p.add_argument("--check-telegram", action="store_true",
+                   help="print how button presses reach us (webhook or polling)")
     args = p.parse_args()
+    if args.check_telegram:
+        sys.exit(check_telegram())
     if args.send_card:
         sys.exit(send_card(args.job_id.strip()))
     sys.exit(asyncio.run(run(args.job_id.strip())))

@@ -17,6 +17,11 @@ on:
         required: false
         type: boolean
         default: false
+      check_telegram:
+        description: 'Only check how button presses reach us (webhook or polling)'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: drive-pack-${{ inputs.job_id }}
@@ -55,9 +60,12 @@ jobs:
           TELEGRAM_CHAT_ID:     ${{ secrets.TELEGRAM_CHAT_ID }}
           JOB_ID:               ${{ inputs.job_id }}
           SEND_CARD:            ${{ inputs.send_card }}
+          CHECK_TELEGRAM:       ${{ inputs.check_telegram }}
         # No artifact upload: the repo is public and the files hold contact details.
         run: |
-          if [ "$SEND_CARD" = "true" ]; then
+          if [ "$CHECK_TELEGRAM" = "true" ]; then
+            python cloud/drive_pack.py --job-id "$JOB_ID" --check-telegram
+          elif [ "$SEND_CARD" = "true" ]; then
             python cloud/drive_pack.py --job-id "$JOB_ID" --send-card
           else
             python cloud/drive_pack.py --job-id "$JOB_ID"
