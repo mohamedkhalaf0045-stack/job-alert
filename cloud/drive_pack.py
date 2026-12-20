@@ -46,7 +46,7 @@ GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODEL = "openai/gpt-oss-120b"
 # Separate free-tier limits per model: when the big model is out of quota
 # (the enricher uses it all day), the letter falls back to the smaller one.
-GROQ_FALLBACK_MODELS = ("openai/gpt-oss-20b", "llama-3.3-70b-versatile")
+GROQ_FALLBACK_MODELS = ("openai/gpt-oss-20b",)
 ROOT_FOLDER = "Job Applications"
 
 
@@ -132,14 +132,22 @@ def clean_letter(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
+def letter_problem(letter: str, master: dict, job: dict) -> str:
+    """'' if the letter is usable, else a short reason (safe to log: no letter text)."""
+    if len(letter) < 300:
+        return f"too short ({len(letter)} chars)"
+    if re.search(r"\[[^\]]{2,40}\]", letter):
+        return "contains a [placeholder]"
+    allowed = _numbers(json.dumps(master, ensure_ascii=False)) | _numbers(
+        f"{job.get('description', '')} {job.get('title', '')} {job.get('company', '')}")
+    extra = sorted(_numbers(letter) - allowed)
+    return f"numbers not in CV or job post: {', '.join(extra[:5])}" if extra else ""
+
+
 def letter_is_safe(letter: str, master: dict, job: dict) -> bool:
     """Reject letters that are empty, contain placeholders, or add numbers
     that are in neither the CV nor the job post."""
-    if len(letter) < 300 or re.search(r"\[[^\]]{2,40}\]", letter):
-        return False
-    allowed = _numbers(json.dumps(master, ensure_ascii=False)) | _numbers(
-        f"{job.get('description', '')} {job.get('title', '')} {job.get('company', '')}")
-    return _numbers(letter) <= allowed
+    return not letter_problem(letter, master, job)
 
 
 MAX_RATE_WAIT = 65   # Groq free tier: per-minute token limit resets within a minute
@@ -196,10 +204,11 @@ def write_letter_body(master: dict, job: dict, groq_key: str, tries: int = 3,
             except Exception as exc:
                 _log(f"{model}: error (try {attempt}): {type(exc).__name__}")
                 continue
-            if letter_is_safe(body, master, job):
+            problem = letter_problem(body, master, job)
+            if not problem:
                 _log(f"letter written with {model}")
                 return body
-            _log(f"{model}: letter rejected by safety check (try {attempt})")
+            _log(f"{model}: letter rejected ({problem}) (try {attempt})")
     return ""
 
 

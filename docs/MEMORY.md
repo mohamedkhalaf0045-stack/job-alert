@@ -137,7 +137,8 @@ Last updated: 2026-12-20
   If Drive is not connected or the upload fails, the CV PDF + letter are sent to the Telegram chat instead.
 - Drive connected 2026-12-20 (owner deployed the Apps Script and set `DRIVE_WEBAPP_URL` +
   `DRIVE_UPLOAD_TOKEN`; first upload OK at 11:0x UTC). Letter model order: gpt-oss-120b →
-  gpt-oss-20b → llama-3.3-70b (separate Groq quotas; the enricher often uses up 120b).
+  gpt-oss-20b (separate Groq quotas; the enricher often uses up 120b). CV tailoring
+  (`cv_builder.TAILOR_MODELS`) has the same fallback. Rejected letters log the reason only.
 - OPEN: button presses did not start a run on 2026-12-20 (no drive-pack run after the test card).
   Webhook path needs a valid `GH_PAT` in Vercel (the leaked one must be replaced anyway); in
   polling mode the press waits for the next main scan.

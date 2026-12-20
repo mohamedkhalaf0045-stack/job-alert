@@ -122,3 +122,21 @@ def test_score_alert_attaches_keyboard():
     with mock.patch.object(tg, "send_message", return_value=True) as send:
         tg.send_score_alert("t", "c", {"title": "X"}, {"overall_score": 7}, job_id="123")
     assert send.call_args.kwargs["reply_markup"]["inline_keyboard"]
+
+
+def test_letter_problem_names_the_reason():
+    assert dp.letter_problem(BODY, MASTER, JOB) == ""
+    assert dp.letter_problem("short", MASTER, JOB).startswith("too short")
+    assert dp.letter_problem(BODY + " I cut costs by 47%.", MASTER, JOB) == \
+        "numbers not in CV or job post: 47"
+
+
+def test_cv_tailor_falls_back_to_small_model():
+    import cv_builder
+    limited = mock.Mock(status_code=429)
+    good = mock.Mock(status_code=200, json=mock.Mock(return_value={
+        "choices": [{"message": {"content": '{"cert_order": [0]}'}}]}))
+    with mock.patch("requests.post", side_effect=[limited, good]) as post:
+        cv, tailored = cv_builder.tailor(MASTER, JOB, "desc", "key")
+    assert tailored and cv["certifications"] == ["AZ-900"]
+    assert [c.kwargs["json"]["model"] for c in post.call_args_list] == list(cv_builder.TAILOR_MODELS)

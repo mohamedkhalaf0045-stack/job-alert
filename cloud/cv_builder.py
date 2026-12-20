@@ -157,30 +157,39 @@ def build_tailor_prompt(master: dict, job: dict, description: str) -> str:
     )
 
 
+# Each Groq model has its own free-tier quota; the enricher often uses up the
+# big one, so fall back to the small one. Tailoring stays safe on any model:
+# it only reorders by index and rejects invented numbers (apply_tailoring).
+TAILOR_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
+
+
 def tailor(master: dict, job: dict, description: str, groq_key: str,
-           timeout: int = 60) -> tuple[dict, bool]:
+           timeout: int = 60, models: tuple = TAILOR_MODELS) -> tuple[dict, bool]:
     """(tailored CV, True) or (master CV, False) when Groq is unavailable."""
     if not groq_key or not master:
         return copy.deepcopy(master), False
     import requests
 
-    try:
-        resp = requests.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-            json={"model": "openai/gpt-oss-120b", "temperature": 0.2,
-                  "messages": [{"role": "user",
-                                "content": build_tailor_prompt(master, job, description)}]},
-            timeout=timeout,
-        )
-        if resp.status_code != 200:
-            return copy.deepcopy(master), False
-        text = resp.json()["choices"][0]["message"]["content"]
-        m = re.search(r"\{.*\}", text, re.S)
-        plan = json.loads(m.group(0)) if m else {}
-    except Exception:
-        return copy.deepcopy(master), False
-    return apply_tailoring(master, plan), True
+    prompt = build_tailor_prompt(master, job, description)
+    for model in models:
+        try:
+            resp = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                json={"model": model, "temperature": 0.2,
+                      "messages": [{"role": "user", "content": prompt}]},
+                timeout=timeout,
+            )
+            if resp.status_code != 200:
+                continue
+            text = resp.json()["choices"][0]["message"]["content"]
+            m = re.search(r"\{.*\}", text, re.S)
+            plan = json.loads(m.group(0)) if m else None
+        except Exception:
+            continue
+        if plan:
+            return apply_tailoring(master, plan), True
+    return copy.deepcopy(master), False
 
 
 # ── Rendering ──────────────────────────────────────────────────────────────────
