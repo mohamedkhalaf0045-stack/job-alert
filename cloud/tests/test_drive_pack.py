@@ -69,6 +69,23 @@ def test_write_letter_uses_first_safe_answer():
     assert post.call_count == 2
 
 
+def test_write_letter_waits_after_rate_limit():
+    limited = mock.Mock(status_code=429, headers={"retry-after": "12"})
+    good = mock.Mock(status_code=200, json=mock.Mock(
+        return_value={"choices": [{"message": {"content": BODY}}]}))
+    waits = []
+    with mock.patch.object(dp.requests, "post", side_effect=[limited, good]):
+        assert dp.write_letter_body(MASTER, JOB, "key", sleep=waits.append) == BODY
+    assert waits == [13.0]
+
+
+def test_write_letter_stops_on_daily_limit():
+    limited = mock.Mock(status_code=429, headers={"retry-after": "3600"})
+    with mock.patch.object(dp.requests, "post", return_value=limited) as post:
+        assert dp.write_letter_body(MASTER, JOB, "key", sleep=lambda s: None) == ""
+    assert post.call_count == 1
+
+
 def test_compose_letter_has_header_and_signoff():
     text = dp.compose_letter(MASTER, JOB, "Body.", today="20 December 2026")
     assert text.startswith("Sam Example\nAbu Dhabi, UAE | +971 50 000 0000")

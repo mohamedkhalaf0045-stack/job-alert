@@ -139,8 +139,27 @@ def letter_is_safe(letter: str, master: dict, job: dict) -> bool:
     return _numbers(letter) <= allowed
 
 
-def write_letter_body(master: dict, job: dict, groq_key: str, tries: int = 2) -> str:
-    """Letter body from Groq, or '' if Groq is unavailable or every try is unsafe."""
+MAX_RATE_WAIT = 65   # Groq free tier: per-minute token limit resets within a minute
+
+
+def _rate_wait(resp) -> float:
+    """Seconds to wait after a 429, or 0 if it is a long (e.g. daily) limit."""
+    try:
+        wait = float(resp.headers.get("retry-after") or 20)
+    except (TypeError, ValueError):
+        wait = 20.0
+    return wait + 1 if wait <= MAX_RATE_WAIT else 0
+
+
+def write_letter_body(master: dict, job: dict, groq_key: str, tries: int = 3,
+                      sleep=None) -> str:
+    """Letter body from Groq, or '' if Groq is unavailable or every try is unsafe.
+
+    The CV tailoring call just before usually uses most of the free tier's
+    per-minute tokens, so a 429 waits for the reset instead of failing.
+    """
+    import time
+    sleep = sleep or time.sleep
     if not groq_key:
         return ""
     for attempt in range(1, tries + 1):
@@ -152,6 +171,14 @@ def write_letter_body(master: dict, job: dict, groq_key: str, tries: int = 2) ->
                       "messages": [{"role": "user", "content": build_letter_prompt(master, job)}]},
                 timeout=90,
             )
+            if resp.status_code == 429 and attempt < tries:
+                wait = _rate_wait(resp)
+                if not wait:
+                    _log("Groq daily limit reached")
+                    return ""
+                _log(f"Groq rate limit, waiting {wait:.0f}s (try {attempt})")
+                sleep(wait)
+                continue
             if resp.status_code != 200:
                 _log(f"Groq HTTP {resp.status_code} (try {attempt})")
                 continue
