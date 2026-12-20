@@ -114,6 +114,11 @@ Last updated: 2026-12-20
   `cv_only` builds the PDF without applying; PDF kept 7 days as an artifact. Public repo:
   logs show question + source only, never answer values. To change the CV, update the
   `cv_master` row (no app editor yet).
+- Country contact switch (owner, 2026-12-20): optional `contact_by_country` in the private
+  master CV, e.g. `{"Egypt": {"contact": [...], "contact_extra": "", "phone", "city"}}`.
+  A job whose location is in that country (`cv_builder.country_of`, aliases incl. Cairo/Giza/
+  Alexandria) gets those details on the tailored CV and cover letter (drive_pack, executor) and
+  as the Easy Apply phone/city answers. Values live only in `cv_master`, never in the repo.
 - Ideas not built yet: apply queue with daily limit, Greenhouse/Lever company forms,
   editing the master CV from the app.
 
@@ -308,3 +313,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-20: Owner asked for a Telegram button that builds a tailored CV + cover letter in a Google Drive folder per job; chose Apps Script access and a Google Doc letter. Built the Drive pack (see section).
 - 2026-12-20: Owner: "button when I press, not automatic" → one 📁 CV + Cover Letter button per card, old draft buttons removed, enricher auto cover letters / tailored CVs off by default.
 - 2026-12-20: No alerts 10:49 → 14:30: Groq gpt-oss-120b quota ran out (my Drive Pack test runs + all-day scoring), so the Fast Lane left new jobs unscored and the scheduled enricher (no --alert) scored them later silently. Fixed: `enricher.cloud_score` falls back to `FALLBACK_CLOUD_MODEL` gpt-oss-20b on a daily-quota 429. Added enricher.yml input `job_ids` (score + alert, recovery). Missed jobs re-sent.
+- 2026-12-20: Owner: Egypt jobs must use the Egyptian phone + address → `contact_by_country` support added (cv_builder.localize / local_contact).

@@ -59,3 +59,33 @@ def test_render_html_escapes_and_has_sections():
 
 def test_file_name():
     assert cb.file_name(MASTER, {"company": "YAS Projects LLC"}) == "Sam_Example_CV_YAS_Projects_LLC.pdf"
+
+
+LOCAL_MASTER = dict(MASTER, contact_extra="UAE Residence", contact_by_country={
+    "Egypt": {"contact": ["Cairo, Egypt", "+20 100 000 0000"], "contact_extra": "",
+              "phone": "+20 100 000 0000", "city": "Cairo"}})
+
+
+def test_country_of():
+    assert cb.country_of("New Cairo, Cairo, Egypt") == "Egypt"
+    assert cb.country_of("Giza") == "Egypt"
+    assert cb.country_of("Dubai, United Arab Emirates") == "UAE"
+    assert cb.country_of("Remote") == ""
+
+
+def test_localize_uses_egypt_contact_for_egypt_jobs():
+    cv = cb.localize(LOCAL_MASTER, "Cairo, Egypt")
+    assert cv["contact"] == ["Cairo, Egypt", "+20 100 000 0000"]
+    assert cv["contact_extra"] == ""
+    assert "contact_by_country" not in cv
+
+
+def test_localize_keeps_default_contact_elsewhere():
+    cv = cb.localize(LOCAL_MASTER, "Abu Dhabi, United Arab Emirates")
+    assert cv["contact"] == MASTER["contact"] and cv["contact_extra"] == "UAE Residence"
+    assert cb.localize(MASTER, "Cairo, Egypt")["contact"] == MASTER["contact"]  # no Egypt block
+
+
+def test_local_contact_for_easy_apply():
+    assert cb.local_contact(LOCAL_MASTER, "Alexandria, Egypt")["phone"] == "+20 100 000 0000"
+    assert cb.local_contact(LOCAL_MASTER, "Dubai") == {}

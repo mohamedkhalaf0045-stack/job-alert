@@ -319,6 +319,8 @@ async def run(job_id: str) -> int:
         reply("\U0001f4c1 No master CV found, so I could not build the CV.")
         return 1
 
+    # Egypt job → Egyptian phone/address etc. (master "contact_by_country")
+    master = cv_builder.localize(master, job.get("location") or "")
     info = {"job_title": job.get("title", ""), "company": job.get("company", "")}
     cv, tailored = cv_builder.tailor(master, info, job.get("description") or "", groq_key)
     _log(f"CV {'tailored' if tailored else 'not tailored (Groq unavailable), using master'}")

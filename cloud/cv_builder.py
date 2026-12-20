@@ -65,6 +65,57 @@ def load_master(supabase_url: str, service_key: str, cv_id: str = MASTER_ID) -> 
     return None
 
 
+# ── Country-specific contact details ───────────────────────────────────────────
+#
+# Optional in the master CV (private table, never in the repo):
+#   "contact_by_country": {
+#     "Egypt": {"contact": ["Cairo, Egypt", "+20 ...", "email", "linkedin"],
+#               "contact_extra": "", "phone": "+20 ...", "city": "Cairo"}
+#   }
+# A job in that country gets those details on the CV, the cover letter and the
+# Easy Apply phone/city answers. Other jobs keep the default contact.
+
+COUNTRY_ALIASES = {
+    "Egypt": ("egypt", "cairo", "giza", "alexandria", "new cairo", "6th of october",
+              "sheikh zayed", "new administrative capital", "mansoura", "\u0645\u0635\u0631"),
+    "UAE": ("united arab emirates", "uae", "dubai", "abu dhabi", "sharjah", "ajman",
+            "al ain", "ras al khaimah", "fujairah"),
+    "Oman": ("oman", "muscat", "sohar", "salalah"),
+    "Saudi Arabia": ("saudi", "riyadh", "jeddah", "dammam", "khobar"),
+    "Qatar": ("qatar", "doha"),
+}
+
+
+def country_of(location: str) -> str:
+    loc = (location or "").lower()
+    for country, words in COUNTRY_ALIASES.items():
+        if any(re.search(rf"(?<![a-z]){re.escape(w)}(?![a-z])", loc) for w in words):
+            return country
+    return ""
+
+
+def local_contact(master: dict, location: str) -> dict:
+    """The master CV's contact block for the job's country, or {}."""
+    by_country = (master or {}).get("contact_by_country") or {}
+    country = country_of(location)
+    for key, value in by_country.items():
+        if country and key.lower() == country.lower() and isinstance(value, dict):
+            return value
+    return {}
+
+
+def localize(master: dict, location: str) -> dict:
+    """Copy of the master CV using the job country's contact details if set."""
+    cv = copy.deepcopy(master or {})
+    local = local_contact(master, location)
+    if local.get("contact"):
+        cv["contact"] = list(local["contact"])
+    if "contact_extra" in local:
+        cv["contact_extra"] = local["contact_extra"]
+    cv.pop("contact_by_country", None)
+    return cv
+
+
 # ── Tailoring ──────────────────────────────────────────────────────────────────
 
 def _numbers(text: str) -> set[str]:

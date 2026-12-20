@@ -485,6 +485,7 @@ async def run(job_id: str, supabase_url: str, supabase_key: str) -> None:
                       req, groq_key)
     if not groq_key:
         _log("GROQ_API_KEY not set — unknown questions will be sent back to the app")
+    _use_local_contact(state.bank, job_id, supabase_url, supabase_key)
 
     _log(f"Launching browser for job: {req.get('job_title', '?')} @ {req.get('company', '?')}")
     status = "failed"
@@ -568,6 +569,23 @@ async def run(job_id: str, supabase_url: str, supabase_key: str) -> None:
             _log(f"Warning: job status update failed — {exc}")
 
 
+def _use_local_contact(bank: dict, job_id: str, supabase_url: str, supabase_key: str) -> None:
+    """Job in a country with its own contact block (e.g. Egypt) → answer phone /
+    city questions with those. Logs the country only, never the values."""
+    try:
+        master = cv_builder.load_master(supabase_url, _service_key(supabase_key)) or {}
+        job = db.get_job_by_id(supabase_url, supabase_key, job_id) or {}
+        local = cv_builder.local_contact(master, job.get("location") or "")
+    except Exception:
+        return
+    changed = [k for k in ("phone", "city") if local.get(k)]
+    for key in changed:
+        bank[key] = local[key]
+    if changed:
+        _log(f"Using {cv_builder.country_of(job.get('location') or '')} contact details "
+             f"for: {', '.join(changed)}")
+
+
 # ── Tailored CV ────────────────────────────────────────────────────────────────
 
 CV_OUT_DIR = os.path.join(_DIR, "..", "tailored_cv")   # uploaded as a workflow artifact
@@ -589,6 +607,7 @@ async def _build_tailored_cv(job_id: str, req: dict, supabase_url: str, supabase
         _log("No master CV in cv_master (needs SUPABASE_SERVICE_KEY) — using LinkedIn's saved CV")
         return {}
     job = db.get_job_by_id(supabase_url, supabase_key, job_id) or {}
+    master = cv_builder.localize(master, job.get("location") or "")
     job_info = {"job_title": req.get("job_title") or job.get("title", ""),
                 "company": req.get("company") or job.get("company", "")}
     cv, tailored = cv_builder.tailor(master, job_info, job.get("description") or "", groq_key)
