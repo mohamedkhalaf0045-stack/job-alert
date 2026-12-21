@@ -318,3 +318,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-20: Issue #116 closed: 1 LinkedIn late listing (UAE Accounts Payable 9h; 13:50 scan missed it, 17:58 scan caught it; title is a fast keyword since today). Gap Monitor 20:15 cron skipped, dispatched at 21:20.
 - 2026-12-21: Owner gave the Egyptian contact; `contact_by_country.Egypt` in cv_master is complete (address, phone, city; values only in the DB). Allianz Egypt pack rebuilt.
 - 2026-12-21: Issue #117 closed: 1 borderline (AR & Billing Team Leader 1.0h, fast keyword, Fast Lane running; short LinkedIn listing delay). GitHub cron quiet 06:14 → 12:21; dispatched main scan + Gap Monitor by hand.
+- 2026-12-21: Issue #118 closed: 4 new (Allianz SysAdmin late listing 23h; Iran job outside targets; Junior IT Specialist Dubai 4h waiting for the main scan through a 6h cron gap; AR Officer 1.0h borderline). Proposed `IT Specialist` as a fast keyword (owner decision, recurring).
