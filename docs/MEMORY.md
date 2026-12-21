@@ -317,3 +317,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-20: Owner: CV file name is only '<First Last> Resume.pdf' (no job title / company), for Drive, Telegram and Easy Apply uploads (`cv_builder.file_name`).
 - 2026-12-20: Issue #116 closed: 1 LinkedIn late listing (UAE Accounts Payable 9h; 13:50 scan missed it, 17:58 scan caught it; title is a fast keyword since today). Gap Monitor 20:15 cron skipped, dispatched at 21:20.
 - 2026-12-21: Owner gave the Egyptian contact; `contact_by_country.Egypt` in cv_master is complete (address, phone, city; values only in the DB). Allianz Egypt pack rebuilt.
+- 2026-12-21: Issue #117 closed: 1 borderline (AR & Billing Team Leader 1.0h, fast keyword, Fast Lane running; short LinkedIn listing delay). GitHub cron quiet 06:14 → 12:21; dispatched main scan + Gap Monitor by hand.
