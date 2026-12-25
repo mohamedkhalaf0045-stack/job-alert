@@ -40,11 +40,12 @@ Last updated: 2026-12-20
 - `setting_keywords`: 47 scan keywords as of 2026-12-20 (incl. IT Engineer, IT Officer, IT Executive,
   IT Service Delivery, System Engineer, Cloud Security Engineer added 2026-10-08; the rest mostly
   auto-added by the gap monitor). Broken `and Process Coordinator` removed 2026-12-20.
-- `setting_fast_keywords`: 24 keywords (17 set 2026-10-10; `Information Security` added 2026-10-14;
+- `setting_fast_keywords`: 26 keywords (17 set 2026-10-10; `Information Security` added 2026-10-14;
   `Cloud Engineer` + `Cyber Security` added 2026-10-26; `Accounts Payable`, `Accounts Receivable`,
-  `Solutions Architect`, `Financial Reporting` added 2026-12-20, all at the owner's request).
+  `Solutions Architect`, `Financial Reporting` added 2026-12-20; `IT Specialist` + `Security Analyst`
+  added 2026-12-25; all at the owner's request).
 - `setting_fast_locations`: not set, so the code default applies: UAE, Egypt, Oman
-  (Oman added 2026-10-12 to match `setting_location`; 24 x 3 = 72 queries/cycle).
+  (Oman added 2026-10-12 to match `setting_location`; 26 x 3 = 78 queries/cycle).
 - `setting_llm_min_score` = 5 (owner was asked about raising to 6; unanswered).
 - `setting_alert_max_age_hours` = 24 (default).
 
@@ -331,3 +332,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-24: Issue #128 closed: 6 email-only late listings (UAE IT titles, 27-33h; auto-added `IT Systems Analyst`) + 4 jobs collected by the 15:20 manual scan after a 7.4h main-scan gap (07:58 → 15:20): ERP Solutions Architect + Crewlia infra engineer (late listings, 8-9h), EgyBell AppSec Engineer Cairo 6.7h and SOC Analyst 2h (scan_gap). Root cause of the gap: the stale-scan check ran only at Fast Lane run start (10:49, scan 2.9h old). Fix: the Fast Lane now repeats the >6h check every hour during the run, extending the owner-approved `fix scan`.
 - 2026-12-25: Issue #129 closed: 1 Parsons Infrastructure BIM Manager (manager, non-IT; left alone). Hourly stale-scan check verified in the 22:21 Fast Lane run (checks at 22:21 and 23:21, correctly skipped). Gap Monitor 21:15 cron skipped, dispatched at 00:20.
 - 2026-12-25: Hourly stale-scan check started the main scan by itself at 07:07 (6.2h old), the first live trigger. Issue #130 closed: 3 Abu Dhabi LinkedIn late listings (SysAdmin, Linux System Engineer, an IT Infra & InfoSec Manager left alone; 17-24h, 4-6 scans + Fast Lane missed, all first collected by the 07:21 scan).
+- 2026-12-25: Owner chose "Add both keywords": added `IT Specialist` (#118) and `Security Analyst` (#119, #125) to `setting_fast_keywords` (26 total). Applies from the Fast Lane's next cycle.
