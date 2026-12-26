@@ -335,3 +335,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-25: Owner chose "Add both keywords": added `IT Specialist` (#118) and `Security Analyst` (#119, #125) to `setting_fast_keywords` (26 total). Applies from the Fast Lane's next cycle.
 - 2026-12-25: Issue #131 closed: 7 email-only late listings (UAE IT titles, 17-32h; 2 manager titles left alone). Hourly stale-scan check started the main scan again at 13:54. Gap Monitor 13:15 cron skipped, dispatched at 15:20.
 - 2026-12-26: Issue #132 closed: 1 email-only late listing (Coca-Cola HBC Senior Cloud Engineer, New Cairo, 35h). Gap Monitor 21:15 cron skipped, dispatched at 00:20.
+- 2026-12-26: Issue #133 closed: 2 email-only late listings (Thrive IT Endpoint Engineer Abu Dhabi, Sam Precious Metals IT Network Specialist Dubai; 21h). Probe warning only; scans collected LinkedIn jobs every hour.
