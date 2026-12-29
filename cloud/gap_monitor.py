@@ -267,6 +267,20 @@ def _load_handled(url: str, key: str) -> set[str]:
         return set()
 
 
+def detected_at(r: dict) -> datetime:
+    """When we first had the job: date_collected, or the Telegram alert time if
+    that is earlier. Old code (and the PC worker until it is updated) moved
+    date_collected forward when the same job was seen again, e.g. in a LinkedIn
+    alert email, which made on-time jobs look 20-36h late (issue #140)."""
+    c = datetime.fromisoformat(r["date_collected"].replace("Z", "+00:00"))
+    sent = r.get("telegram_sent_at")
+    if sent:
+        s = datetime.fromisoformat(str(sent).replace("Z", "+00:00"))
+        if s < c:
+            return s
+    return c
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--hours", type=int, default=26)
@@ -291,7 +305,7 @@ def main() -> int:
     since = (datetime.now(timezone.utc) - timedelta(hours=a.hours)).isoformat()
     rows = (
         sb.table("jobs")
-        .select("job_id,title,company,location,url,source,date_posted,date_collected")
+        .select("job_id,title,company,location,url,source,date_posted,date_collected,telegram_sent_at")
         .gte("date_collected", since)
         .not_.is_("date_posted", "null")
         .execute()
@@ -300,8 +314,7 @@ def main() -> int:
 
     def lag(r: dict) -> float:
         p = datetime.fromisoformat(r["date_posted"].replace("Z", "+00:00"))
-        c = datetime.fromisoformat(r["date_collected"].replace("Z", "+00:00"))
-        return (c - p).total_seconds() / 3600
+        return (detected_at(r) - p).total_seconds() / 3600
 
     by_src: dict[str, list[float]] = {}
     for r in rows:
@@ -329,7 +342,7 @@ def main() -> int:
         if runs:
             scans_ok, scan_note = _scan_coverage(
                 datetime.fromisoformat(r["date_posted"].replace("Z", "+00:00")),
-                datetime.fromisoformat(r["date_collected"].replace("Z", "+00:00")), runs)
+                detected_at(r), runs)
             notes.append(scan_note)
         if r["source"] == "LinkedIn":
             # Found by our own scan, just late: either no scan ran in the window,

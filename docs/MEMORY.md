@@ -82,6 +82,15 @@ Last updated: 2026-12-20
 - Unverified on PC: "multiple PowerShell windows popping up" report; first local
   pipeline run after the 2026-10-07 stdin-freeze fix.
 
+## Data note: date_collected / source (fixed 2026-12-29)
+- Until 2026-12-29 `db.sync_jobs` overwrote `source` and `date_collected` whenever a known job was
+  seen again from another source (LinkedIn alert email <-> scan). On-time jobs then looked 20-36h
+  late: 36 of 56 `Gmail/LinkedIn` jobs in the week before had been alerted before their recorded
+  collection. Many earlier "email-only late listing" verdicts (#18 onwards) were this artifact.
+  Now the first-seen `date_collected` and `source` are kept, and the gap monitor uses
+  `detected_at` = the earlier of `date_collected` and `telegram_sent_at`. The PC worker keeps the
+  old behaviour until its checkout is updated.
+
 ## Job quality filters
 - Enricher skips (score 0, no alert) jobs LinkedIn marks "No longer accepting
   applications" (`linkedin.fetch_job_details`) and mass-posted fake listings
@@ -349,3 +358,5 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-29: Owner asked why job cards had no CV button: the "📋 [8/10] ..." cards come from `user_alerts.py` (per-user instant alerts for jobs the Fast Lane/enricher did not alert), which sent plain text. Fixed: those cards now carry the shared job buttons in the owner's chat only (other users stay plain, since the pack uses the owner's master CV); falls back to plain text if Telegram refuses the buttons. Test: `cloud/tests/test_user_alerts.py`.
 - 2026-12-29: Owner: "when any job rate start from 6/10 to 10/10 create the files automatic, 5 or less don't" → `cloud/auto_drive.py` (Fast Lane sweep) starts drive-pack.yml for every new job scored >= 6, once; <= 5 stays button-only. ~20-45 such jobs/day, each pack uses Groq (CV tailoring + letter, 120b then 20b). Test: `cloud/tests/test_auto_drive.py`.
 - 2026-12-29: Issue #139 closed: 3 email-only late listings (UAE IT titles, 17-30h) + 2 LinkedIn late listings (HiredBuddy DBA 23.5h; TalentOne Senior Resident Network Engineer Abu Dhabi 5h, fast keyword, Fast Lane running, caught by the 10:09 scan the hourly check started) + Accor Assistant IT Manager left alone. Gap Monitor 09:15 cron skipped, dispatched at 12:20.
+
+- 2026-12-29: Issue #140: 2 of 4 findings (Lockheed SysAdmin 36h, Faze 3 Lead IT Infrastructure Engineer 28h) were alerted within seconds of posting on 12-28; an email copy on 12-29 rewrote their source + date_collected. Root cause fixed in `db.sync_jobs` (keep first-seen date/source) + gap monitor `detected_at` (tests `test_sync_jobs.py`, `test_gap_monitor.py`). Other 2: LinkedIn late listings (Innovo Technical Engineer 7h, Tech Fortress Network Support Engineer 5h; loose fast-keyword matches, Fast Lane running). Auto CV packs verified live: 3 fresh 6+ jobs built 18:26-19:50.

@@ -35,3 +35,12 @@ def test_suggest_keyword_still_builds_role_phrases():
     assert _suggest_keyword("Senior IT Support Engineer - L2") == "IT Support"
     assert _suggest_keyword("Information Technology Technician") == "Information Technology Technician"
     assert _suggest_keyword("IT Manager") == ""
+
+
+def test_detected_at_uses_earlier_alert_time():
+    from gap_monitor import detected_at
+    r = {"date_collected": "2026-12-29T17:54:47+00:00",
+         "telegram_sent_at": "2026-12-28T05:53:55+00:00"}
+    assert detected_at(r).isoformat() == "2026-12-28T05:53:55+00:00"
+    r2 = {"date_collected": "2026-12-29T10:00:00+00:00", "telegram_sent_at": None}
+    assert detected_at(r2).isoformat() == "2026-12-29T10:00:00+00:00"

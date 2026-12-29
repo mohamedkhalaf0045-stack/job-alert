@@ -750,19 +750,20 @@ def sync_jobs(supabase_url: str, supabase_key: str, jobs: list[dict], source: st
                     # Unique-constraint violation (race condition or stale cache) — treat as seen
                     summary["seen"] += 1
         else:
+            # Keep the first-seen date_collected and source: a later sighting
+            # (e.g. the same job in a LinkedIn alert email, or a scan finding a
+            # job that first came by email) must not look like a late detection
+            # to the gap monitor or re-date the job (2026-12-29, issue #140).
             changed = (
                 existing.get("title") != record["title"]
                 or existing.get("company") != record["company"]
                 or existing.get("location") != record["location"]
-                or existing.get("source") != record["source"]
             )
             if changed:
                 sb.table("jobs").update({
                     "title": record["title"],
                     "company": record["company"],
                     "location": record["location"],
-                    "date_collected": record["date_collected"],
-                    "source": record["source"],
                 }).eq("url", existing["url"]).execute()  # use stored URL (may differ from canonical)
                 summary["updated"] += 1
             else:
