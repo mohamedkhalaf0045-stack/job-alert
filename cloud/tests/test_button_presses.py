@@ -22,19 +22,20 @@ def test_job_id_of():
 
 
 def test_handles_new_press_once_and_only_peeks():
-    store = {"v": "[]"}
+    store = {}
     updates = [_update(1, "cbA", "drive_111"), _update(2, "cbB", "good_111"),
                _update(3, "cbC", "cv_222")]
     with mock.patch.object(bp.tg, "get_updates", return_value=updates) as get, \
-         mock.patch.object(bp.db, "get_config", side_effect=lambda *a: store["v"]), \
-         mock.patch.object(bp.db, "set_config", side_effect=lambda u, k, key, v: store.update(v=v)), \
+         mock.patch.object(bp.db, "get_config", side_effect=lambda u, k, key, d="": store.get(key, d)), \
+         mock.patch.object(bp.db, "set_config", side_effect=lambda u, k, key, v: store.update({key: v})), \
          mock.patch.object(bp, "start_drive_pack", return_value=True) as start, \
          mock.patch.object(bp, "respond") as respond:
         assert bp.handle_presses("u", "k", "t", "gh") == 2
         assert bp.handle_presses("u", "k", "t", "gh") == 0     # second peek: nothing new
     assert get.call_args.kwargs["offset"] == 0                  # never confirms updates
     assert [c.args[0] for c in start.call_args_list] == ["111", "222"]
-    assert json.loads(store["v"]) == ["cbA", "cbC"]
+    assert json.loads(store[bp.HANDLED_KEY]) == ["cbA", "cbC"]
+    assert json.loads(store["drive_auto_built"]) == ["111", "222"]   # auto path skips them
     assert respond.call_count == 2
 
 

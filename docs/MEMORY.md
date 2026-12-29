@@ -127,8 +127,12 @@ Last updated: 2026-12-20
 - Every Telegram job card (worker, enricher/Fast Lane score alerts, score updates) has ONE
   creation button, **📁 CV + Cover Letter** (`drive_<job_id>`; shared `telegram_notify.job_keyboard`),
   plus Analyze (worker cards) and 👍/👎. Since 2026-12-29 the per-user instant cards from `user_alerts.py`
-  ("📋 [score/10] ...") get the same buttons, but only in the owner's chat (`TELEGRAM_CHAT_ID`). Owner rule (2026-12-20): create only when pressed, never
-  automatically. The old Cover Letter / Tailored CV buttons were removed; presses on old cards
+  ("📋 [score/10] ...") get the same buttons, but only in the owner's chat (`TELEGRAM_CHAT_ID`). Owner rule (2026-12-29, replaces the 2026-12-20 "only when pressed"): jobs scored
+  **6/10 or higher get the pack automatically**; 5 or lower only when the button is pressed.
+  `cloud/auto_drive.py` runs every Fast Lane cycle: new jobs with `llm_score` >= bot_state
+  `setting_drive_auto_min_score` (default 6; 0 = off), collected after `drive_auto_since` (set on the
+  first sweep, no backfill), posting within `setting_alert_max_age_hours`, max 3 per cycle; started
+  job ids in `drive_auto_built` (button presses are added too, so the auto path never repeats them). The old Cover Letter / Tailored CV buttons were removed; presses on old cards
   (`cover_`/`cv_`) also start the on-demand build. Enricher pre-generation is off
   (`--cover-letter-threshold` / `--tailored-cv-threshold` default 0).
   Ids too long for Telegram's 64-byte callback data (sha256 ids of non-LinkedIn jobs) get no
@@ -343,3 +347,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-28: Hourly stale-scan check started the main scan at 09:05 (6.5h old). Issue #137 closed: 2 email-only late listings (QIC InfoSec Officer Dubai 25.7h, Interact SysAdmin Cairo 21.5h) + 2 LinkedIn late listings caught by the 10:21 scan (Paramount InfoSec GRC Consultant Dubai 18.6h, 4 scans + Fast Lane missed; First Point Solution Architect Abu Dhabi 7h, 09:05 scan missed it).
 - 2026-12-28: Hourly stale-scan check started the main scan again at 16:51. Issue #138 closed: 2 email-only late listings (Core42 Network & Security Architect Abu Dhabi 33h, Link Datacenter NIX Systems Engineer Cairo 27h; 7 scans + Fast Lane never saw them). Gap Monitor 14:15/18:15 crons skipped, dispatched at 15:20 and 21:20.
 - 2026-12-29: Owner asked why job cards had no CV button: the "📋 [8/10] ..." cards come from `user_alerts.py` (per-user instant alerts for jobs the Fast Lane/enricher did not alert), which sent plain text. Fixed: those cards now carry the shared job buttons in the owner's chat only (other users stay plain, since the pack uses the owner's master CV); falls back to plain text if Telegram refuses the buttons. Test: `cloud/tests/test_user_alerts.py`.
+- 2026-12-29: Owner: "when any job rate start from 6/10 to 10/10 create the files automatic, 5 or less don't" → `cloud/auto_drive.py` (Fast Lane sweep) starts drive-pack.yml for every new job scored >= 6, once; <= 5 stays button-only. ~20-45 such jobs/day, each pack uses Groq (CV tailoring + letter, 120b then 20b). Test: `cloud/tests/test_auto_drive.py`.

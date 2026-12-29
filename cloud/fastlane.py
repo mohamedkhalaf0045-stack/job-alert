@@ -300,6 +300,8 @@ def main() -> None:
             run_cycle()
         except Exception as exc:
             _log(f"cycle error: {exc}")
+        if _CLOUD:
+            _auto_packs()
         # Between cycles, answer '📁 CV + Cover Letter' presses every 15 s
         # (the bot polls; the main scan reads updates only every few hours).
         wake = started + max(5, min(args.loop - (time.time() - started), deadline - started))
@@ -311,6 +313,17 @@ def main() -> None:
                 break
             time.sleep(min(15, left))
     _log("fast lane stopping (duration reached)")
+
+
+def _auto_packs() -> None:
+    """Start the CV + cover letter build for new jobs scored >= 6 (cloud only)."""
+    try:
+        import auto_drive
+        auto_drive.run_sweep(
+            _cfg("SUPABASE_URL", "SupabaseUrl"), _cfg("SUPABASE_KEY", "SupabaseKey"),
+            (os.environ.get("GH_TOKEN") or "").strip(), log=_log)
+    except Exception as exc:
+        _log(f"auto CV packs error: {type(exc).__name__}")
 
 
 def _button_presses() -> None:

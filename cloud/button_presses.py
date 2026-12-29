@@ -106,6 +106,12 @@ def handle_presses(supa_url: str, supa_key: str, tg_token: str, gh_token: str,
         handled.append(cb["callback_query_id"])
         save_handled(supa_url, supa_key, handled)   # before dispatch: never twice
         started = start_drive_pack(job_id, gh_token)
+        if started:
+            try:   # the automatic path (auto_drive) must not build it again
+                import auto_drive
+                auto_drive.mark_built(supa_url, supa_key, job_id)
+            except Exception:
+                pass
         respond(tg_token, cb, job_id, started)
         started_n += int(started)
         log(f"CV + cover letter button: job {job_id} -> {'started' if started else 'NOT started'}")
