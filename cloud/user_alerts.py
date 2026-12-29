@@ -132,6 +132,18 @@ def _tg_single(job: dict) -> str:
     return "\n".join(lines)
 
 
+def _send_single(bot_token: str, chat_id: str, msg: str, job_id: str,
+                 is_owner: bool) -> bool:
+    """Send one instant job card. The owner's chat gets the shared job buttons
+    (📁 CV + Cover Letter, 👍/👎), like the Fast Lane / enricher cards; the CV
+    pack is built from the owner's master CV, so other users get plain text.
+    If Telegram refuses the buttons, the card is still sent as plain text."""
+    markup = telegram_notify.job_keyboard(job_id) if is_owner else None
+    if markup and telegram_notify.send_message(bot_token, chat_id, msg, reply_markup=markup):
+        return True
+    return telegram_notify.send_message(bot_token, chat_id, msg)
+
+
 # ── Core runner ───────────────────────────────────────────────────────────────
 
 def run(mode: str, dry_run: bool = False) -> None:
@@ -246,11 +258,11 @@ def run(mode: str, dry_run: bool = False) -> None:
                 # Instant mode: one message per job as it's scored, not bundled
                 # into a single digest — jobs should arrive fast, individually.
                 sent_ids: list[str] = []
+                is_owner = bool(owner_chat) and str(profile.get("telegram_chat_id")) == owner_chat
                 for job in new_jobs:
                     msg = _tg_single(job)
-                    ok  = telegram_notify.send_message(
-                        bot_token, profile["telegram_chat_id"], msg
-                    )
+                    ok  = _send_single(bot_token, profile["telegram_chat_id"], msg,
+                                       job.get("job_id") or "", is_owner)
                     if ok:
                         sent_ids.append(job["job_id"])
                         try:

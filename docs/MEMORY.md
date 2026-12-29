@@ -126,7 +126,8 @@ Last updated: 2026-12-20
 ## Drive pack (CV + cover letter → Google Drive)
 - Every Telegram job card (worker, enricher/Fast Lane score alerts, score updates) has ONE
   creation button, **📁 CV + Cover Letter** (`drive_<job_id>`; shared `telegram_notify.job_keyboard`),
-  plus Analyze (worker cards) and 👍/👎. Owner rule (2026-12-20): create only when pressed, never
+  plus Analyze (worker cards) and 👍/👎. Since 2026-12-29 the per-user instant cards from `user_alerts.py`
+  ("📋 [score/10] ...") get the same buttons, but only in the owner's chat (`TELEGRAM_CHAT_ID`). Owner rule (2026-12-20): create only when pressed, never
   automatically. The old Cover Letter / Tailored CV buttons were removed; presses on old cards
   (`cover_`/`cv_`) also start the on-demand build. Enricher pre-generation is off
   (`--cover-letter-threshold` / `--tailored-cv-threshold` default 0).
@@ -341,3 +342,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-28: Issue #136 closed: 1 borderline (Crewlia IT Operations Engineer UAE, 1.0h, fast keyword `IT Engineer`, collected by the Fast Lane; short LinkedIn listing delay). Gap Monitor 22:15/03:15 crons skipped, dispatched at 00:20 and 06:20.
 - 2026-12-28: Hourly stale-scan check started the main scan at 09:05 (6.5h old). Issue #137 closed: 2 email-only late listings (QIC InfoSec Officer Dubai 25.7h, Interact SysAdmin Cairo 21.5h) + 2 LinkedIn late listings caught by the 10:21 scan (Paramount InfoSec GRC Consultant Dubai 18.6h, 4 scans + Fast Lane missed; First Point Solution Architect Abu Dhabi 7h, 09:05 scan missed it).
 - 2026-12-28: Hourly stale-scan check started the main scan again at 16:51. Issue #138 closed: 2 email-only late listings (Core42 Network & Security Architect Abu Dhabi 33h, Link Datacenter NIX Systems Engineer Cairo 27h; 7 scans + Fast Lane never saw them). Gap Monitor 14:15/18:15 crons skipped, dispatched at 15:20 and 21:20.
+- 2026-12-29: Owner asked why job cards had no CV button: the "📋 [8/10] ..." cards come from `user_alerts.py` (per-user instant alerts for jobs the Fast Lane/enricher did not alert), which sent plain text. Fixed: those cards now carry the shared job buttons in the owner's chat only (other users stay plain, since the pack uses the owner's master CV); falls back to plain text if Telegram refuses the buttons. Test: `cloud/tests/test_user_alerts.py`.
