@@ -232,12 +232,18 @@ def run_cycle() -> int:
         # Jobs are stored unscored; the normal pipeline will pick them up later.
         return len(new_ids)
 
+    _score_and_alert(url, key, cookie, new_ids)
+    return len(new_ids)
+
+
+def _score_and_alert(url: str, key: str, cookie: str, job_ids: list[str]) -> None:
+    """Score these jobs with enricher.py and send the Telegram alerts."""
     env = dict(os.environ, SUPABASE_URL=url, SUPABASE_KEY=key, LINKEDIN_COOKIE=cookie)
     python = sys.executable
     if python.lower().endswith("pythonw.exe"):
         python = python[:-len("pythonw.exe")] + "python.exe"
     cmd = [python, os.path.join(_DIR, "enricher.py"),
-           "--job-ids", ",".join(new_ids), "--alert"]
+           "--job-ids", ",".join(job_ids), "--alert"]
     if _CLOUD:
         cmd.append("--prefer-cloud")   # Groq; GROQ_API_KEY comes from the env
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -246,13 +252,57 @@ def run_cycle() -> int:
                               encoding="utf-8", errors="replace",
                               timeout=900, creationflags=flags)
         for line in (proc.stdout or "").splitlines():
-            if "Score:" in line or "Telegram" in line or "Done." in line:
+            if any(s in line for s in ("Score:", "Telegram", "Done.", "quota exhausted")):
                 _log("  enricher: " + line.strip())
         if proc.returncode != 0:
             _log(f"enricher exited {proc.returncode}: {(proc.stderr or '')[-400:]}")
     except subprocess.TimeoutExpired:
         _log("enricher timed out after 900s")
-    return len(new_ids)
+
+
+RETRY_EVERY = 600        # seconds between retries of unscored jobs
+RETRY_HOURS = 6          # only jobs collected this recently (alerts stay fresh)
+RETRY_MAX = 10
+_last_retry = 0.0
+
+
+def unscored_recent(rows: list[dict], limit: int = RETRY_MAX) -> list[str]:
+    """Job ids worth a scoring retry: LinkedIn rows with no score yet."""
+    ids = [str(r.get("job_id") or "") for r in rows
+           if r.get("llm_score") is None
+           and r.get("source") in ("LinkedIn", "Gmail/LinkedIn")]
+    return [i for i in ids if i][:limit]
+
+
+def _retry_unscored(now: float | None = None) -> None:
+    """Re-score (and alert) recent jobs whose scoring failed, e.g. while the
+    Groq daily quota was used up (2026-12-31: 7 jobs stayed unscored and the
+    scheduled enricher would have scored them later without an alert)."""
+    global _last_retry
+    now = time.time() if now is None else now
+    if now - _last_retry < RETRY_EVERY:
+        return
+    _last_retry = now
+    url = _cfg("SUPABASE_URL", "SupabaseUrl")
+    key = _cfg("SUPABASE_KEY", "SupabaseKey")
+    if not url or not key:
+        return
+    try:
+        from datetime import timedelta, timezone
+        since = (datetime.now(timezone.utc) - timedelta(hours=RETRY_HOURS)).isoformat()
+        rows = (db._get_client(url, key).table("jobs")
+                .select("job_id,source,llm_score")
+                .is_("llm_score", "null")
+                .gte("date_collected", since)
+                .order("date_collected", desc=True)
+                .limit(50).execute().data) or []
+    except Exception as exc:
+        _log(f"unscored retry: query failed ({type(exc).__name__})")
+        return
+    ids = unscored_recent(rows)
+    if ids:
+        _log(f"retrying {len(ids)} unscored job(s) from the last {RETRY_HOURS}h")
+        _score_and_alert(url, key, _cfg("LINKEDIN_COOKIE", "LinkedInCookie"), ids)
 
 
 def _acquire_single_instance():
@@ -301,10 +351,11 @@ def main() -> None:
         except Exception as exc:
             _log(f"cycle error: {exc}")
         if _CLOUD:
+            _retry_unscored()
             _auto_packs()
         # Between cycles, answer '📁 CV + Cover Letter' presses every 15 s
         # (the bot polls; the main scan reads updates only every few hours).
-        wake = started + max(5, min(args.loop - (time.time() - started), deadline - started))
+        wake = next_wake(started, time.time(), args.loop, deadline)
         while True:
             if _CLOUD:
                 _button_presses()
@@ -313,6 +364,14 @@ def main() -> None:
                 break
             time.sleep(min(15, left))
     _log("fast lane stopping (duration reached)")
+
+
+def next_wake(started: float, now: float, loop: float, deadline: float) -> float:
+    """When the next cycle starts: `loop` seconds after this cycle STARTED
+    (never sooner than 5 s from now, never after the deadline). Until
+    2026-12-31 the scan time was subtracted twice, so cycles ran back to back
+    (~50 s instead of 90 s), doubling LinkedIn requests and 429s."""
+    return min(max(started + loop, now + 5), max(deadline, now))
 
 
 def _auto_packs() -> None:
