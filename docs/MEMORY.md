@@ -54,7 +54,9 @@ Last updated: 2026-12-20
   format). As of 2026-10-10 the owner's secret is NOT reaching Actions
   (`linkedin_health.proxy_info.env_len = 0`). Must be added under
   Settings → Secrets and variables → Actions → Repository secrets. Webshare
-  residential recommended. LinkedIn currently answers GitHub IPs without it.
+  residential recommended. Since ~2026-12-28 LinkedIn 429s most GitHub-IP searches (main scan
+  20-28 of 212 searches with results vs ~85 mid-Dec; Fast Lane ~70 of 78 per cycle), so the proxy
+  is now the main fix for late jobs.
   Since 2026-10-26 the cloud fast lane does NOT get the proxy (owner choice, cost:
   ~58k requests/day ≈ 30-40 GB/month); main scan, enricher and gap monitor still do.
 - `LINKEDIN_COOKIE` secret starts with a BOM (U+FEFF); code strips it now. Always
@@ -363,3 +365,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2026-12-30: Issue #141 closed: 1 LinkedIn late listing (AZD SCADA Engineer Muscat 12h, non-IT loose `IT Engineer` match; 17:41/19:01 scans + Fast Lane missed it, 00:24 scan caught it).
 - 2026-12-30: Issue #142 closed: 2 Crewlia 1.0h borderlines (IT Manager Remote, left alone; IT Operations Engineer), collected by the Fast Lane and alerted within 9 s; LinkedIn listed them in search ~1h after posting (same pattern as #136). Gap Monitor 09:15 cron skipped, dispatched at 12:20.
 - 2026-12-31: Issue #143 (AR Specialist 1.0h borderline) led to 2 Fast Lane fixes. (1) Loop bug from 2026-12-20 (`9c48083`): `wake` subtracted the scan time twice, so cycles ran back to back (~50 s instead of 90 s, 400+ cycles per run instead of 230) and LinkedIn now 429s ~72 of 78 queries per cycle (was ~40). Fixed with `fastlane.next_wake`. (2) Groq daily quota (both models) ran out at ~08:47 and again before 12:20, leaving 7 jobs unscored and unalerted (the scheduled enricher scores silently). The Fast Lane now retries unscored LinkedIn jobs from the last 6h every 10 min with `--alert` (`_retry_unscored`, max 10). Auto CV packs (18 today, 29 on 12-30) share that Groq quota: owner decision pending on a daily cap or a higher threshold. Tests: `test_fastlane_loop.py`.
+- 2026-12-31: Fast Lane pacing fix verified (229 cycles in the 12:26 run) and the unscored retry alerted 5 missed jobs (12:38-13:42). Issue #144 closed: BENO IT Administrator Cairo 16h (4 scans missed). Root cause: LinkedIn 429s ~82% of main-scan and ~90% of Fast Lane searches since ~12-28, unchanged by the pacing fix. Owner action: add the `LINKEDIN_PROXY` repository secret.
