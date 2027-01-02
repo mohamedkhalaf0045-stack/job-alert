@@ -15,7 +15,12 @@ Triggered by the "📁 CV + Cover Letter" button on Telegram job cards
   5. Reply in Telegram with the folder link. If Drive is not connected or the
      upload fails, send the CV PDF and the letter straight to the chat instead.
 
-Public repo: logs never print CV or letter text.
+With --email (the "Email" button on LinkedIn post cards) it instead drafts
+a Gmail email to the address shown in the post, with a tailored CV attached
+(bullets reworded for the post's keywords, see cv_builder reword=True). The
+Apps Script only creates a DRAFT; nothing is ever sent.
+
+Public repo: logs never print CV, letter or email text, or the address.
 
 Env: SUPABASE_URL, SUPABASE_KEY (service role), GROQ_API_KEY,
      DRIVE_WEBAPP_URL, DRIVE_UPLOAD_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
@@ -163,7 +168,7 @@ def _rate_wait(resp) -> float:
 
 
 def write_letter_body(master: dict, job: dict, groq_key: str, tries: int = 3,
-                      sleep=None, models=None) -> str:
+                      sleep=None, models=None, prompt: str = "") -> str:
     """Letter body from Groq, or '' if Groq is unavailable or every try is unsafe.
 
     A short 429 (per-minute limit, usually right after the CV tailoring call)
@@ -185,7 +190,7 @@ def write_letter_body(master: dict, job: dict, groq_key: str, tries: int = 3,
                     json={"model": model, "temperature": 0.4, "reasoning_effort": "low",
                           "max_completion_tokens": 4096,
                           "messages": [{"role": "user",
-                                        "content": build_letter_prompt(master, job)}]},
+                                        "content": prompt or build_letter_prompt(master, job)}]},
                     timeout=90,
                 )
                 if resp.status_code == 429:
@@ -213,6 +218,128 @@ def write_letter_body(master: dict, job: dict, groq_key: str, tries: int = 3,
                 return body
             _log(f"{model}: letter rejected ({problem}) (try {attempt})")
     return ""
+
+
+def build_email_prompt(master: dict, job: dict) -> str:
+    return (
+        "Write the body of a short job application email for this candidate, replying "
+        "to a LinkedIn hiring post.\n"
+        "Rules:\n"
+        "- 2 or 3 short paragraphs, 120-180 words in total.\n"
+        "- Say which role the candidate is applying for (and the company if the post names it).\n"
+        "- Give the 2 or 3 most relevant strengths for THIS post, taken only from the CV.\n"
+        "- Mention that the CV is attached and ask for a call or interview.\n"
+        "- Use ONLY facts from the CV. Do not invent employers, tools, certificates, "
+        "years, numbers or achievements.\n"
+        "- Plain text. No greeting line, no sign-off, no placeholders like [Company], "
+        "no markdown, no dashes used as punctuation.\n\n"
+        f"CANDIDATE CV:\n{_cv_facts(master)}\n\n"
+        f"ROLE: {job.get('title', '')}\nCOMPANY: {job.get('company', '')}\n"
+        f"LOCATION: {job.get('location', '')}\n"
+        f"LINKEDIN POST:\n{(job.get('description') or '(not available)')[:4000]}\n"
+    )
+
+
+def email_subject(job: dict) -> str:
+    title = clean_name(job.get("title") or "", 80) or "the open role"
+    return cv_builder.no_dashes(f"Application for {title}")
+
+
+def compose_email(master: dict, body: str) -> str:
+    """Full email text: greeting, body, sign-off with contact details."""
+    contact = " | ".join(c for c in (master.get("contact") or []) if c)
+    lines = ["Dear Hiring Team,", "", body.strip(), "", "Kind regards,",
+             master.get("name", "")]
+    if contact:
+        lines.append(contact)
+    return cv_builder.no_dashes("\n".join(lines).strip()).replace(", \n", "\n") + "\n"
+
+
+def draft_email(webapp_url: str, token: str, to: str, subject: str, text: str,
+                pdf_path: str, pdf_name: str) -> dict:
+    """Ask the Apps Script to create a Gmail DRAFT (never sent)."""
+    with open(pdf_path, "rb") as f:
+        pdf_b64 = base64.b64encode(f.read()).decode()
+    payload = {"token": token, "action": "draft", "to": to, "subject": subject, "text": text,
+               "files": [{"name": pdf_name, "mimeType": "application/pdf", "data": pdf_b64}]}
+    resp = requests.post(webapp_url, json=payload, timeout=180)
+    try:
+        data = resp.json()
+    except ValueError:
+        return {"ok": False, "error": f"HTTP {resp.status_code}, not JSON"}
+    if isinstance(data, dict) and not data.get("ok") and "missing folder" in str(data.get("error")):
+        data["error"] = "the Apps Script is the old version (update it, see apps_script/README.md)"
+    return data if isinstance(data, dict) else {"ok": False, "error": "bad response"}
+
+
+async def run_email(job_id: str) -> int:
+    """Email button: tailored CV (reworded bullets) + Gmail draft to the post's address."""
+    import linkedin_posts
+
+    supa_url = _env("SUPABASE_URL")
+    supa_key = _env("SUPABASE_SERVICE_KEY") or _env("SUPABASE_KEY")
+    groq_key = _env("GROQ_API_KEY")
+    webapp = _env("DRIVE_WEBAPP_URL")
+    token = _env("DRIVE_UPLOAD_TOKEN")
+    tg_token = _env("TELEGRAM_BOT_TOKEN")
+    chat = _env("TELEGRAM_CHAT_ID")
+
+    def reply(text: str) -> None:
+        if tg_token and chat:
+            tg.send_message(tg_token, chat, text)
+
+    job = db.get_job_by_id(supa_url, supa_key, job_id)
+    if not job:
+        _log(f"job {job_id} not found")
+        reply("\u2709\ufe0f Could not find that post in the database.")
+        return 1
+    label = f"{job.get('title', '')} @ {job.get('company', '')}"
+    master = cv_builder.load_master(supa_url, supa_key)
+    if not master:
+        _log("no master CV (cv_master needs the service role key)")
+        reply("\u2709\ufe0f No master CV found, so I could not build the CV.")
+        return 1
+    own = {c.strip().lower() for c in (master.get("contact") or []) if "@" in (c or "")}
+    to = linkedin_posts.contact_email(job.get("description") or "", ignore=own)
+    if not to:
+        _log("no email address in the post")
+        reply("\u2709\ufe0f This post shows no email address, so there is nobody to draft to. "
+              "Use \U0001f4c1 CV + Cover Letter instead.")
+        return 1
+    if not (webapp and token):
+        _log("Drive/Gmail script not connected (DRIVE_WEBAPP_URL / DRIVE_UPLOAD_TOKEN)")
+        reply("\u2709\ufe0f The Google Apps Script is not connected, so I cannot create "
+              "the Gmail draft (see apps_script/README.md).")
+        return 1
+
+    master = cv_builder.localize(master, job.get("location") or "")
+    info = {"job_title": job.get("title", ""), "company": job.get("company", "")}
+    cv, tailored = cv_builder.tailor(master, info, job.get("description") or "", groq_key,
+                                     reword=True)
+    _log(f"CV {'tailored (reworded bullets)' if tailored else 'not tailored (Groq unavailable), using master'}")
+    body = write_letter_body(master, job, groq_key, prompt=build_email_prompt(master, job))
+    _log(f"email body {'written' if body else 'not written'}")
+    if not body:
+        body = (f"I am writing to apply for the {job.get('title') or 'role'} position I saw in "
+                "your LinkedIn post. My CV is attached, and I would welcome the chance to "
+                "discuss how my experience fits the role.")
+    text = compose_email(master, body)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf_name = cv_builder.file_name(cv, info)
+        pdf_path = os.path.join(tmp, pdf_name)
+        await cv_builder.render_pdf(cv, pdf_path)
+        result = draft_email(webapp, token, to, email_subject(job), text, pdf_path, pdf_name)
+    if result.get("ok"):
+        _log("Gmail draft created")
+        note = "" if tailored else "\nThe CV is your master CV (AI tailoring was unavailable)."
+        reply(f"\u2709\ufe0f Gmail draft ready (not sent): {label}\nTo: {to}\n"
+              f"Tailored CV attached.{note}\nReview and send it from Gmail Drafts:\n"
+              + (result.get("draftUrl") or "https://mail.google.com/mail/u/0/#drafts"))
+        return 0
+    _log(f"draft failed: {result.get('error')}")
+    reply(f"\u2709\ufe0f Could not create the Gmail draft ({result.get('error')}).")
+    return 1
 
 
 def compose_letter(master: dict, job: dict, body: str, today: str | None = None) -> str:
@@ -385,9 +512,13 @@ if __name__ == "__main__":
                    help="only (re)send the job card with its buttons, to test the button")
     p.add_argument("--check-telegram", action="store_true",
                    help="print how button presses reach us (webhook or polling)")
+    p.add_argument("--email", action="store_true",
+                   help="Email button: Gmail draft with a tailored CV to the address in the post")
     args = p.parse_args()
     if args.check_telegram:
         sys.exit(check_telegram())
     if args.send_card:
         sys.exit(send_card(args.job_id.strip()))
+    if args.email:
+        sys.exit(asyncio.run(run_email(args.job_id.strip())))
     sys.exit(asyncio.run(run(args.job_id.strip())))

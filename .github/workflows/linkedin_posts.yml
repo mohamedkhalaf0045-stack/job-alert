@@ -1,0 +1,47 @@
+name: LinkedIn Posts
+
+# Finds jobs announced in ordinary LinkedIn posts (not job listings) through
+# Google search (Serper.dev), scores them and sends them to Telegram as job
+# cards; posts with an email address get an "Email" button (Gmail draft with a
+# tailored CV). Separate feature: turn it off with bot_state
+# setting_posts_enabled = 0. Does nothing until the SERPER_API_KEY secret exists.
+# See cloud/linkedin_posts.py.
+
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: linkedin-posts
+  cancel-in-progress: false
+
+jobs:
+  posts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r cloud/requirements.txt
+
+      # No LINKEDIN_PROXY on purpose: post pages are large and would use a lot
+      # of proxy data. When LinkedIn blocks a page the search snippet is used.
+      - name: Find job posts and alert
+        env:
+          SERPER_API_KEY:     ${{ secrets.SERPER_API_KEY }}
+          SUPABASE_URL:       ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY:       ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GROQ_API_KEY:       ${{ secrets.GROQ_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID:   ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python cloud/linkedin_posts.py

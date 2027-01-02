@@ -70,3 +70,22 @@ the folder link after 2-4 minutes.
 - The CV and letter use only facts from your master CV (`cv_master` table).
   Check the letter before you send it. It is a Google Doc, so you can edit it.
 - Never put the token or the URL in the repository. The repo is public.
+
+## Email drafts for LinkedIn posts (update, 2027-01)
+
+The **✉️ Email** button on LinkedIn post cards (posts that show an email
+address) asks this same script to create a **Gmail draft** to that address,
+with your tailored CV attached. It only creates drafts and never sends
+anything; you review and send the draft yourself from Gmail.
+
+To turn it on, update the script once:
+
+1. Open the `Job Folders` project at <https://script.google.com> and replace the
+   code with the new `apps_script/JobFolders.gs`. Click **Save**.
+2. Choose the function `authorize` and click **Run**. Google now also asks for
+   Gmail permission: click **Advanced** → **Go to Job Folders (unsafe)** →
+   **Allow**.
+3. Click **Deploy** → **Manage deployments** → the pencil icon on your existing
+   deployment → **Version: New version** → **Deploy**. Editing the existing
+   deployment keeps the same Web app URL, so the GitHub secrets stay as they are.
+4. Optional check: open the Web app URL. You should now see `"drafts":true`.

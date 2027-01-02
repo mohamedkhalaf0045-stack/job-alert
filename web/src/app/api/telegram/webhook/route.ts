@@ -104,7 +104,8 @@ async function answerCallback(callbackId: string, text: string) {
 }
 
 /** 📁 CV + Cover Letter: start the drive-pack workflow for this job. */
-async function startDrivePack(chatId: number, callbackId: string, jobId: string) {
+async function startDrivePack(chatId: number, callbackId: string, jobId: string,
+                              mode: 'pack' | 'email' = 'pack') {
   if (!JOB_ID_RE.test(jobId)) {
     await answerCallback(callbackId, 'Invalid job id')
     return
@@ -124,11 +125,16 @@ async function startDrivePack(chatId: number, callbackId: string, jobId: string)
         'X-GitHub-Api-Version': '2022-11-28',
         'Content-Type':         'application/json',
       },
-      body: JSON.stringify({ ref: 'main', inputs: { job_id: jobId } }),
+      body: JSON.stringify({
+        ref: 'main',
+        inputs: mode === 'email' ? { job_id: jobId, mode: 'email' } : { job_id: jobId },
+      }),
     },
   )
   if (res.status === 204) {
-    await answerCallback(callbackId, '📁 Creating CV + cover letter… ready in 2-4 min')
+    await answerCallback(callbackId, mode === 'email'
+      ? '✉️ Drafting the Gmail email… ready in 2-4 min'
+      : '📁 Creating CV + cover letter… ready in 2-4 min')
   } else {
     await answerCallback(callbackId, 'Could not start the Drive folder')
     await sendTg(chatId, `📁 Could not start the Drive folder (GitHub HTTP ${res.status}).`)
@@ -143,9 +149,10 @@ async function processCallback(cq: {
   if (!chatId) return
   // 📁 CV + Cover Letter. cover_/cv_ come from older cards and now create on
   // demand too (pre-generated drafts are off).
-  const m = /^(drive|cover|cv)_(.+)$/.exec(data)
+  // ✉️ Email (LinkedIn post cards): Gmail draft with the tailored CV attached.
+  const m = /^(drive|cover|cv|email)_(.+)$/.exec(data)
   if (m) {
-    await startDrivePack(chatId, cq.id, m[2])
+    await startDrivePack(chatId, cq.id, m[2], m[1] === 'email' ? 'email' : 'pack')
   } else {
     // Other buttons are handled by the Python worker when it polls; just stop
     // the loading spinner here.

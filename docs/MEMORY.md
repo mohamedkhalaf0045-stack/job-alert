@@ -8,7 +8,7 @@ infrastructure or decisions, update the relevant section here and commit it with
 the work. Prune stale lines instead of only appending. This repo is **public**:
 never write secrets, tokens, chat IDs, emails or personal data here.
 
-Last updated: 2026-12-20
+Last updated: 2027-01-02
 
 ## Owner rules and preferences
 - **1-hour rule:** any LinkedIn job detected more than 1h after posting is a bug
@@ -48,6 +48,7 @@ Last updated: 2026-12-20
   (Oman added 2026-10-12 to match `setting_location`; 26 x 3 = 78 queries/cycle).
 - `setting_llm_min_score` = 5 (owner was asked about raising to 6; unanswered).
 - `setting_alert_max_age_hours` = 24 (default).
+- `setting_posts_enabled` (default on) / `setting_posts_max_queries` (default 6): LinkedIn posts feature.
 
 ## Known issues / open items
 - **Proxy:** code reads `LINKEDIN_PROXY` (repo secret or variable; any common
@@ -168,6 +169,33 @@ Last updated: 2026-12-20
   `drive_button_handled`, so worker.py still gets every update and never builds twice.
   The PC worker (if it runs old code) may consume presses first; update the PC checkout.
   Drive Pack inputs: `send_card` (resend a card with buttons), `check_telegram`.
+
+## LinkedIn posts (jobs announced in posts, built 2027-01-02)
+- Owner request (voice call, relayed from another chat): find jobs people post in ordinary LinkedIn
+  posts, as a separate feature that can be switched off, same Telegram cards, an Email button that
+  drafts (never sends) a Gmail email with a tailored CV. Owner chose: web search API, the existing
+  Apps Script for drafts, reworded bullets with checks.
+- `cloud/linkedin_posts.py` via `.github/workflows/linkedin_posts.yml` (every 3h at :41, plus manual).
+  Serper.dev Google search (`SERPER_API_KEY` secret; free 2,500 searches, about 7 weeks at 6 per run)
+  for `site:linkedin.com/posts` + hiring words + `setting_fast_keywords` (groups of 5) + UAE/Egypt/Oman,
+  last 24h. Reads the public post page (JSON-LD articleBody; the snippet when LinkedIn blocks it; no
+  proxy on purpose, pages are large), posting time from the post id (`id >> 22` = epoch ms). Keeps
+  hiring posts with a keyword in a target country; Groq gpt-oss-20b names title/company/city.
+- Stored in `jobs` with source `LinkedIn Post`, job_id `post_<post id>`, the post text as
+  `description`; then `enricher.py --job-ids --alert --prefer-cloud` scores and alerts them (the
+  enricher uses the stored text for `post_` ids instead of fetching a job page). The gap monitor
+  ignores this source. Auto CV packs (>= 6) apply to these jobs too.
+- Switch: bot_state `setting_posts_enabled` (default on; "0" = off), `setting_posts_max_queries`
+  (default 6). Counts in `linkedin_posts_last`. Does nothing until `SERPER_API_KEY` exists.
+- Email button (`email_<job_id>`, only on post cards whose text has an address) -> drive-pack.yml
+  `mode: email` -> `drive_pack.py --email`: tailored CV with `cv_builder.tailor(reword=True)` (bullets
+  may be reworded; a rewrite is dropped if it adds a number not in that bullet or a capitalised term
+  not in the master CV; contact, employers, dates, education, certifications never change) + a short
+  Groq email from CV facts only -> Apps Script `action: "draft"` -> `GmailApp.createDraft` with the PDF.
+  Never sends. No em dashes in the email or reworded CV text (`cv_builder.no_dashes`).
+- Owner actions to switch it on: (1) Serper.dev key as the `SERPER_API_KEY` repository secret;
+  (2) update the Apps Script (new `JobFolders.gs`, run `authorize` for Gmail, Manage deployments ->
+  New version; steps in `apps_script/README.md`).
 
 ## Planned work (not started)
 Code cleanup plan (owner asked for plan first): stage 0 inventory → 1 tidy root
@@ -369,3 +397,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2027-01-01: Issue #145 closed: ByteDance PhD AI Evaluation Engineer Intern Dubai 14h (non-target loose `System Engineer` match, score 1; 3 scans missed it). Same LinkedIn-429 cause as #144. Gap Monitor 00:15 cron skipped, dispatched at 03:21.
 - 2027-01-01: Issue #146 closed: 1 manager title left alone (Xad IT Major Incident Manager Dubai 16h, late_pickup; 3 scans missed it, the 16:30 scan the hourly check started caught it; same LinkedIn-429 cause). Gap Monitor 09:15 cron skipped, dispatched at 12:21.
 - 2027-01-02: Issue #147 closed: 2 Dubai late pickups at 24.0h (Xad Infrastructure & Cloud Ops Engineer score 9, Talentmate IT Network Specialist score 7; fast keywords, Fast Lane running, 5 scans missed, the 00:06 scan caught them) got NO alert and no CV pack because the posting time was 24h old (`setting_alert_max_age_hours` 24). Proposed to owner: raise it to 48. Plus a non-target Quantum ERP sales job (3h scan_gap, score 1). Gap Monitor 02:15 cron skipped, dispatched at 03:20.
+- 2027-01-02: Owner asked (voice call, relayed) for LinkedIn post jobs with an Email button that drafts a Gmail email with a tailored CV; chose web search API, Apps Script drafts, reworded bullets with checks. Built (see LinkedIn posts section); waits on the `SERPER_API_KEY` secret and the Apps Script update. Tests: `test_linkedin_posts.py`.

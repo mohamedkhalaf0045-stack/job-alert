@@ -24,6 +24,14 @@ Tailoring (Groq)
     contains any number that is not already in the master CV, so the AI cannot
     invent metrics, years or certificates.
 
+    With reword=True (email applications from LinkedIn posts) the model may
+    also reword experience bullets with the job's keywords for ATS. A reworded
+    bullet is kept only if every number in it is in the original bullet and
+    every term (a word with a capital letter or a digit: tools, products,
+    employers) is already in the master CV; otherwise the original stays.
+    Contact details, employers, dates, education and certifications are never
+    changed.
+
 Rendering
     HTML + CSS that recreates the design (navy name and section rules, bold
     skill categories, title left / dates right), printed to A4 PDF with
@@ -144,11 +152,42 @@ def _safe_text(new: str, fallback: str, master_numbers: set[str], max_len: int) 
     return new
 
 
-def apply_tailoring(master: dict, plan: dict) -> dict:
+_TERM = re.compile(r"[A-Za-z0-9][A-Za-z0-9+#./&-]*")
+
+
+def _terms(text: str) -> set[str]:
+    """Words with a capital letter or a digit (tools, products, names), lower-cased."""
+    return {w.lower().strip(".-/&") for w in _TERM.findall(text or "")
+            if any(c.isupper() or c.isdigit() for c in w)} - {""}
+
+
+def no_dashes(text: str) -> str:
+    """Owner style: no em or en dashes in generated text."""
+    text = re.sub(r"\s*[\u2014\u2013]\s*", ", ", text or "")
+    return re.sub(r",\s*,", ",", text).strip(" ,")
+
+
+def safe_bullet(new: str, original: str, master_text: str) -> str:
+    """The reworded bullet, or the original if the rewrite adds facts."""
+    new = no_dashes((new or "").strip().lstrip("-\u2022 ").strip())
+    if not new or len(new) > max(len(original) * 1.6, len(original) + 60):
+        return original
+    if not _numbers(new) <= _numbers(original):
+        return original
+    known = {w.lower().strip(".-/&") for w in _TERM.findall(master_text or "")}
+    words = new.split()
+    body = " ".join(words[1:]) if words and re.fullmatch(r"[A-Z][a-z]+", words[0]) else new
+    if not _terms(body) <= known:      # opening verb like "Administered" is fine
+        return original
+    return new
+
+
+def apply_tailoring(master: dict, plan: dict, reword: bool = False) -> dict:
     """Return a copy of the master CV reordered/rewritten per the model plan."""
     cv = copy.deepcopy(master)
     plan = plan or {}
-    master_numbers = _numbers(json.dumps(master, ensure_ascii=False))
+    master_text = json.dumps(master, ensure_ascii=False)
+    master_numbers = _numbers(master_text)
 
     cv["headline"] = _safe_text(plan.get("headline"), master.get("headline", ""),
                                 master_numbers, 160)
@@ -171,15 +210,30 @@ def apply_tailoring(master: dict, plan: dict) -> dict:
     for ei, exp in enumerate(cv.get("experience") or []):
         bullets = master["experience"][ei].get("bullets") or []
         bo = _full_order(bullet_orders.get(str(ei)) or bullet_orders.get(ei), len(bullets))
-        exp["bullets"] = [bullets[i] for i in bo]
+        chosen = list(bullets)
+        if reword:
+            rewrites = (plan.get("bullet_rewrites") or {})
+            rewrites = rewrites.get(str(ei)) or rewrites.get(ei) or {}
+            if isinstance(rewrites, dict):
+                for bi, new in rewrites.items():
+                    try:
+                        bi = int(bi)
+                    except (TypeError, ValueError):
+                        continue
+                    if 0 <= bi < len(bullets) and isinstance(new, str):
+                        chosen[bi] = safe_bullet(new, bullets[bi], master_text)
+        exp["bullets"] = [chosen[i] for i in bo]
 
     certs = master.get("certifications") or []
     co = _full_order(plan.get("cert_order"), len(certs))
     cv["certifications"] = [certs[i] for i in co]
+    if reword:
+        cv["headline"] = no_dashes(cv["headline"])
+        cv["summary"] = no_dashes(cv["summary"])
     return cv
 
 
-def build_tailor_prompt(master: dict, job: dict, description: str) -> str:
+def build_tailor_prompt(master: dict, job: dict, description: str, reword: bool = False) -> str:
     skills = "\n".join(
         f"[{ci}] {g.get('category')}: " + "; ".join(f"({ii}) {it}" for ii, it in enumerate(g.get("items") or []))
         for ci, g in enumerate(master.get("skills") or []))
@@ -188,10 +242,17 @@ def build_tailor_prompt(master: dict, job: dict, description: str) -> str:
         "\n".join(f"  ({bi}) {b}" for bi, b in enumerate(e.get("bullets") or []))
         for ei, e in enumerate(master.get("experience") or []))
     certs = "\n".join(f"({i}) {c}" for i, c in enumerate(master.get("certifications") or []))
+    allowed = ("reorder existing items by index, rewrite the headline and summary, and "
+               "reword experience bullets so they use the job's keywords (for ATS)"
+               if reword else
+               "reorder existing items by index and rewrite the headline and summary")
+    rewrite_field = (',\n "bullet_rewrites": {"<experience index>": {"<bullet index>": '
+                     '"reworded bullet, same facts, job keywords where true, no dashes"}}'
+                     if reword else "")
     return (
-        "You tailor a CV to one job. You may ONLY reorder existing items by index and "
-        "rewrite the headline and summary. Do not add skills, tools, employers, numbers, "
-        "years or certificates that are not already in the CV. Keep every fact true.\n\n"
+        f"You tailor a CV to one job. You may ONLY {allowed}. Do not add skills, tools, "
+        "employers, numbers, years or certificates that are not already in the CV. "
+        "Keep every fact true.\n\n"
         f"JOB: {job.get('job_title') or job.get('title', '')} at {job.get('company', '')}\n"
         f"JOB DESCRIPTION:\n{(description or '')[:3500]}\n\n"
         f"CURRENT HEADLINE: {master.get('headline', '')}\n"
@@ -204,7 +265,8 @@ def build_tailor_prompt(master: dict, job: dict, description: str) -> str:
         ' "skill_order": [group indexes, most relevant first],\n'
         ' "skill_items": {"<group index>": [item indexes, most relevant first]},\n'
         ' "bullet_order": {"<experience index>": [bullet indexes, most relevant first]},\n'
-        ' "cert_order": [certificate indexes, most relevant first]}'
+        ' "cert_order": [certificate indexes, most relevant first]'
+        + rewrite_field + "}"
     )
 
 
@@ -234,7 +296,7 @@ TAILOR_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 
 def tailor(master: dict, job: dict, description: str, groq_key: str,
            timeout: int = 60, models: tuple = TAILOR_MODELS,
-           sleep=None) -> tuple[dict, bool]:
+           sleep=None, reword: bool = False) -> tuple[dict, bool]:
     """(tailored CV, True) or (master CV, False) when Groq is unavailable."""
     if not groq_key or not master:
         return copy.deepcopy(master), False
@@ -243,7 +305,7 @@ def tailor(master: dict, job: dict, description: str, groq_key: str,
     import requests
 
     sleep = sleep or time.sleep
-    prompt = build_tailor_prompt(master, job, description)
+    prompt = build_tailor_prompt(master, job, description, reword=reword)
 
     def _post(model):
         return requests.post(
@@ -278,7 +340,7 @@ def tailor(master: dict, job: dict, description: str, groq_key: str,
             print(f"[cv_builder] {model}: {type(exc).__name__}", flush=True)
             continue
         if plan:
-            return apply_tailoring(master, plan), True
+            return apply_tailoring(master, plan, reword=reword), True
         print(f"[cv_builder] {model}: no JSON plan in the answer ({len(text or '')} chars)",
               flush=True)
     return copy.deepcopy(master), False

@@ -12,7 +12,9 @@ Fast Lane calls handle_presses() every cycle (90 s):
     peeks never start the same build twice.
 
 drive_ is the current button; cover_/cv_ come from older cards and also
-build on demand now (owner, 2026-12-20).
+build on demand now (owner, 2026-12-20). email_ is the "Email" button on
+LinkedIn post cards (linkedin_posts.py): it drafts a Gmail email to the
+address in the post with a tailored CV attached (drive_pack.py --email).
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ import telegram_notify as tg
 
 HANDLED_KEY = "drive_button_handled"
 HANDLED_MAX = 300
-PREFIXES = ("drive_", "cover_", "cv_")
+PREFIXES = ("drive_", "cover_", "cv_", "email_")
 _JOB_ID = re.compile(r"[A-Za-z0-9_-]{1,56}")
 DEFAULT_REPO = "mohamedkhalaf0045-stack/job-alert"
 
@@ -41,17 +43,26 @@ def job_id_of(data: str) -> str:
     return job_id if _JOB_ID.fullmatch(job_id) else ""
 
 
-def start_drive_pack(job_id: str, gh_token: str, repo: str = "") -> bool:
-    """Dispatch drive-pack.yml (tailored CV + cover letter) for this job."""
+def mode_of(data: str) -> str:
+    """'email' for the Email button, else 'pack' (CV + cover letter)."""
+    return "email" if (data or "").startswith("email_") else "pack"
+
+
+def start_drive_pack(job_id: str, gh_token: str, repo: str = "", mode: str = "pack") -> bool:
+    """Dispatch drive-pack.yml for this job: the Drive pack, or with
+    mode='email' a Gmail draft with the tailored CV attached."""
     repo = repo or os.environ.get("GITHUB_REPOSITORY") or DEFAULT_REPO
     if not gh_token or not _JOB_ID.fullmatch(job_id or ""):
         return False
+    inputs = {"job_id": job_id}
+    if mode == "email":
+        inputs["mode"] = "email"
     try:
         resp = requests.post(
             f"https://api.github.com/repos/{repo}/actions/workflows/drive-pack.yml/dispatches",
             headers={"Authorization": f"Bearer {gh_token}",
                      "Accept": "application/vnd.github+json"},
-            json={"ref": "main", "inputs": {"job_id": job_id}},
+            json={"ref": "main", "inputs": inputs},
             timeout=20,
         )
         return resp.status_code == 204
@@ -75,7 +86,18 @@ def save_handled(supa_url: str, supa_key: str, ids: list[str]) -> None:
         pass
 
 
-def respond(tg_token: str, cb: dict, job_id: str, started: bool) -> None:
+def respond(tg_token: str, cb: dict, job_id: str, started: bool, mode: str = "pack") -> None:
+    if mode == "email":
+        tg.answer_callback_query(
+            tg_token, cb["callback_query_id"],
+            text="\u2709\ufe0f Drafting the email\u2026" if started else "Could not start it")
+        tg.send_message(
+            tg_token, cb["chat_id"],
+            "\u2709\ufe0f Tailoring your CV and drafting the email for this post. "
+            "The Gmail draft is ready in 2-4 minutes (it is never sent)." if started else
+            "\u2709\ufe0f Could not start the email draft (GitHub refused). "
+            "Run 'Drive Pack' from the Actions tab with job id " + job_id + " and mode email.")
+        return
     tg.answer_callback_query(
         tg_token, cb["callback_query_id"],
         text="📁 Creating CV + cover letter…" if started else "Could not start it")
@@ -103,16 +125,18 @@ def handle_presses(supa_url: str, supa_key: str, tg_token: str, gh_token: str,
         if cb["callback_query_id"] in handled:
             continue
         job_id = job_id_of(cb["data"])
+        mode = mode_of(cb["data"])
         handled.append(cb["callback_query_id"])
         save_handled(supa_url, supa_key, handled)   # before dispatch: never twice
-        started = start_drive_pack(job_id, gh_token)
-        if started:
+        started = start_drive_pack(job_id, gh_token, mode=mode)
+        if started and mode == "pack":
             try:   # the automatic path (auto_drive) must not build it again
                 import auto_drive
                 auto_drive.mark_built(supa_url, supa_key, job_id)
             except Exception:
                 pass
-        respond(tg_token, cb, job_id, started)
+        respond(tg_token, cb, job_id, started, mode)
         started_n += int(started)
-        log(f"CV + cover letter button: job {job_id} -> {'started' if started else 'NOT started'}")
+        what = "Email button" if mode == "email" else "CV + cover letter button"
+        log(f"{what}: job {job_id} -> {'started' if started else 'NOT started'}")
     return started_n

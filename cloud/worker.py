@@ -420,9 +420,10 @@ def main() -> None:
                         job_id = button_presses.job_id_of(data)
                         handled.append(cb["callback_query_id"])
                         button_presses.save_handled(supabase_url, supabase_key, handled)
+                        mode = button_presses.mode_of(data)
                         started = button_presses.start_drive_pack(
-                            job_id, (os.environ.get("GH_TOKEN") or "").strip())
-                        button_presses.respond(tg_token, cb, job_id, started)
+                            job_id, (os.environ.get("GH_TOKEN") or "").strip(), mode=mode)
+                        button_presses.respond(tg_token, cb, job_id, started, mode)
                         _log(f"Drive pack {'started' if started else 'NOT started'} job_id={job_id}")
 
                 elif data.startswith("analyze_"):

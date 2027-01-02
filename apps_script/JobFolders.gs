@@ -10,6 +10,10 @@
  * Pressing the button again for the same job on the same day replaces the
  * files in that folder (old copies go to the Drive trash).
  *
+ * action "draft" (the Email button on LinkedIn post cards): creates a Gmail
+ * DRAFT to the address in the post with the tailored CV attached. It never
+ * sends anything; you review and send it yourself from Gmail.
+ *
  * Setup: see apps_script/README.md. The script runs as you, so files are
  * owned by you. Requests without the right UPLOAD_TOKEN are ignored.
  */
@@ -21,6 +25,7 @@ function doPost(e) {
     if (!expected || body.token !== expected) {
       return json_({ ok: false, error: 'forbidden (UPLOAD_TOKEN does not match)' });
     }
+    if (body.action === 'draft') return createDraft_(body);
     if (!body.folder) return json_({ ok: false, error: 'missing folder name' });
 
     var root = getOrCreateFolder_(DriveApp.getRootFolder(), safeName_(body.root || 'Job Applications'));
@@ -50,9 +55,25 @@ function doPost(e) {
   }
 }
 
+/** Gmail draft only (never sent) with the attached files. */
+function createDraft_(body) {
+  var to = String(body.to || '').trim();
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[A-Za-z]{2,}$/.test(to)) {
+    return json_({ ok: false, error: 'invalid recipient address' });
+  }
+  var attachments = (body.files || []).map(function (f) {
+    return Utilities.newBlob(Utilities.base64Decode(f.data), f.mimeType || 'application/pdf',
+                             safeName_(f.name));
+  });
+  var draft = GmailApp.createDraft(to, String(body.subject || 'Job application'),
+                                   String(body.text || ''), { attachments: attachments });
+  return json_({ ok: true, draftId: draft.getId(),
+                 draftUrl: 'https://mail.google.com/mail/u/0/#drafts' });
+}
+
 /** Open the web app URL in a browser to check the deployment works. */
 function doGet() {
-  return json_({ ok: true, service: 'job-folders' });
+  return json_({ ok: true, service: 'job-folders', drafts: true });
 }
 
 function getOrCreateFolder_(parent, name) {
@@ -76,10 +97,11 @@ function json_(obj) {
 
 /**
  * Run once from the editor (select "authorize" and press Run) so Google asks
- * for Drive + Docs permission before the first real upload.
+ * for Drive + Docs + Gmail permission before the first real upload.
  */
 function authorize() {
   DriveApp.getRootFolder();
+  GmailApp.getDrafts();
   DocumentApp.create('job-folders permission check').getId();
   var files = DriveApp.getFilesByName('job-folders permission check');
   while (files.hasNext()) files.next().setTrashed(true);

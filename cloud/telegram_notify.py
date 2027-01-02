@@ -15,18 +15,22 @@ _CALLBACK_MAX = 64
 _LONGEST_PREFIX = "analyze_"
 
 
-def job_keyboard(job_id: str, analyze: bool = False) -> dict | None:
+def job_keyboard(job_id: str, analyze: bool = False, email: bool = False) -> dict | None:
     """Inline keyboard shared by every job card, or None if job_id can't fit.
 
     '📁 CV + Cover Letter' (drive_<id>) creates a tailored CV + cover letter
     for this job only when pressed (drive-pack workflow → Google Drive folder,
     or the Telegram chat if Drive is not connected). Nothing is pre-generated.
+    With email=True (LinkedIn post cards whose post shows an email address)
+    an 'Email' button (email_<id>) drafts a Gmail email with the tailored CV.
     """
     if not job_id or len((_LONGEST_PREFIX + job_id).encode()) > _CALLBACK_MAX:
         return None
     rows = [
         [{"text": "\U0001f4c1 CV + Cover Letter", "callback_data": f"drive_{job_id}"}],
     ]
+    if email:
+        rows.append([{"text": "\u2709\ufe0f Email", "callback_data": f"email_{job_id}"}])
     if analyze:
         rows.append([{"text": "\U0001f50d Analyze", "callback_data": f"analyze_{job_id}"}])
     rows.append([{"text": "\U0001f44d Good match", "callback_data": f"good_{job_id}"},
@@ -430,11 +434,23 @@ def send_score_alert(bot_token: str, chat_id: str, job: dict, breakdown: dict,
     Phase 6: pass compact=True to emit the slim 2-line format.
     With job_id the card gets the shared job buttons (incl. Drive)."""
     text = format_score_alert(job, breakdown, compact=compact)
-    markup = job_keyboard(job_id)
+    markup = job_keyboard(job_id, email=_post_has_email(job, job_id))
     if markup and send_message(bot_token, chat_id, text, reply_markup=markup):
         return True
     # Never lose the alert because of the buttons: fall back to plain text.
     return send_message(bot_token, chat_id, text)
+
+
+def _post_has_email(job: dict, job_id: str) -> bool:
+    """LinkedIn post cards (job_id 'post_...') get the Email button when the
+    stored post text shows an email address."""
+    if not (job_id or "").startswith("post_"):
+        return False
+    try:
+        import linkedin_posts
+        return bool(linkedin_posts.contact_email(job.get("description") or ""))
+    except Exception:
+        return False
 
 
 def send_summary(bot_token: str, chat_id: str, jobs: list[dict], label: str = "") -> None:

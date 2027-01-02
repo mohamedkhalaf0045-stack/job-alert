@@ -1220,7 +1220,13 @@ def main() -> None:
                 dismissed += 1
                 continue
 
-        description, closed = li.fetch_job_details(job.get("url", ""), cookie)
+        if (job.get("job_id") or "").startswith("post_"):
+            # LinkedIn post (linkedin_posts.py): the stored post text is the
+            # description; there is no job page to fetch.
+            post_row = db.get_job_by_id(supabase_url, supabase_key, job["job_id"]) or {}
+            description, closed = (post_row.get("description") or ""), False
+        else:
+            description, closed = li.fetch_job_details(job.get("url", ""), cookie)
         skip_reason = ""
         if closed:
             skip_reason = "Skipped — LinkedIn: no longer accepting applications"
@@ -1417,7 +1423,11 @@ def main() -> None:
                 if not is_stale:
                     try:
                         import telegram_notify as tg
-                        tg.send_score_alert(tg_token, tg_chat, job, breakdown, compact=tg_compact,
+                        alert_job = job
+                        if (job.get("job_id") or "").startswith("post_"):
+                            # post cards need the text for the Email button
+                            alert_job = {**job, "description": description}
+                        tg.send_score_alert(tg_token, tg_chat, alert_job, breakdown, compact=tg_compact,
                                             job_id=job.get("job_id") or "")
                         db.mark_telegram_sent(supabase_url, supabase_key, job.get("url", ""))
                         time.sleep(0.3)

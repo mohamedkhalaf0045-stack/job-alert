@@ -12,6 +12,12 @@ on:
         description: 'Job ID (from the Supabase jobs table)'
         required: true
         type: string
+      mode:
+        description: 'pack = Drive folder with CV + cover letter; email = Gmail draft with CV (LinkedIn posts)'
+        required: false
+        type: choice
+        options: [pack, email]
+        default: pack
       send_card:
         description: 'Only resend the job card with its buttons (to test the button)'
         required: false
@@ -24,7 +30,7 @@ on:
         default: false
 
 concurrency:
-  group: drive-pack-${{ inputs.job_id }}
+  group: drive-pack-${{ inputs.job_id }}-${{ inputs.mode || 'pack' }}
   cancel-in-progress: false
 
 jobs:
@@ -61,10 +67,13 @@ jobs:
           JOB_ID:               ${{ inputs.job_id }}
           SEND_CARD:            ${{ inputs.send_card }}
           CHECK_TELEGRAM:       ${{ inputs.check_telegram }}
+          MODE:                 ${{ inputs.mode }}
         # No artifact upload: the repo is public and the files hold contact details.
         run: |
           if [ "$CHECK_TELEGRAM" = "true" ]; then
             python cloud/drive_pack.py --job-id "$JOB_ID" --check-telegram
+          elif [ "$MODE" = "email" ]; then
+            python cloud/drive_pack.py --job-id "$JOB_ID" --email
           elif [ "$SEND_CARD" = "true" ]; then
             python cloud/drive_pack.py --job-id "$JOB_ID" --send-card
           else
