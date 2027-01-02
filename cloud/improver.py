@@ -100,6 +100,17 @@ def longest_list(data) -> list:
     return best
 
 
+def _title_text(item) -> str:
+    """The job's title fields only (descriptions mention 'security' or 'cloud'
+    in boilerplate, which would count every job as IT)."""
+    if isinstance(item, dict):
+        titles = [str(v) for k, v in item.items()
+                  if isinstance(v, str) and re.search(r"title|position|^name$|^text$|role", k, re.I)]
+        if titles:
+            return " ".join(titles)
+    return json.dumps(item, ensure_ascii=False)[:300]
+
+
 def measure(body: str, count: str) -> tuple[int, int]:
     """(jobs found, IT-looking jobs) from a probe response."""
     if count == "list":
@@ -107,8 +118,7 @@ def measure(body: str, count: str) -> tuple[int, int]:
             items = longest_list(json.loads(body))
         except ValueError:
             return 0, 0
-        texts = [json.dumps(i, ensure_ascii=False)[:2000] for i in items]
-        return len(items), sum(1 for t in texts if IT_RE.search(t))
+        return len(items), sum(1 for i in items if IT_RE.search(_title_text(i)))
     hits = body.count(count)
     return hits, len(IT_RE.findall(body))
 

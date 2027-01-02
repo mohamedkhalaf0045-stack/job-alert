@@ -36,6 +36,9 @@ def test_measure_counts_jobs_and_it_jobs():
                                 {"title": "DevOps Engineer"}], "meta": [1]})
     assert imp.measure(body, "list") == (3, 2)
     assert imp.measure("not json", "list") == (0, 0)
+    boiler = json.dumps([{"title": "Chef", "descriptionHtml": "cloud security network"},
+                         {"text": "Network Engineer", "description": "x"}])
+    assert imp.measure(boiler, "list") == (2, 1)      # titles only, not boilerplate
     assert imp.measure('<a href="/jobs/p/1">Help Desk</a><a href="/jobs/p/2">x</a>', 'href="/jobs/p/')[0] == 2
 
 
