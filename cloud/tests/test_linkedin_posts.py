@@ -152,3 +152,10 @@ def test_email_text_has_no_dashes_and_no_hyphen_in_file_name():
     assert text.startswith("Dear Hiring Team,") and "Sam Example" in text
     assert drive_pack.email_subject({"title": "IT Support \u2014 Dubai"}) == "Application for IT Support, Dubai"
     assert "-" not in cv_builder.file_name(MASTER)
+
+
+def test_test_card_is_marked_and_shows_email_button():
+    text, markup = lp.test_card()
+    assert text.startswith("\U0001f9ea TEST CARD")
+    datas = [b["callback_data"] for row in markup["inline_keyboard"] for b in row]
+    assert f"email_{lp.TEST_JOB_ID}" in datas and f"drive_{lp.TEST_JOB_ID}" in datas

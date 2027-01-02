@@ -366,9 +366,42 @@ def run() -> int:
     return 0
 
 
+TEST_JOB_ID = "post_0000000000000000000"   # never in the database
+
+
+def test_card() -> tuple[str, dict]:
+    """(text, keyboard) of a sample post card, clearly marked as a test."""
+    import telegram_notify as tg
+
+    job = {"title": "IT Support Engineer", "company": "Example Company", "location": "Dubai, UAE",
+           "url": "https://www.linkedin.com/posts/example",
+           "description": "We are hiring an IT Support Engineer in Dubai. "
+                          "Send your CV to careers@examplecompany.test"}
+    breakdown = {"overall_score": 8, "skills_match": 8, "experience_match": 8,
+                 "location_match": 10, "seniority_match": 7,
+                 "matched_skills": ["Microsoft 365", "Active Directory"],
+                 "missing_skills": ["CCNA"],
+                 "reasoning": "Sample card to show the LinkedIn posts layout."}
+    text = ("\U0001f9ea TEST CARD, not a real job. This shows how LinkedIn post jobs will look. "
+            "Pressing Email here creates nothing.\n\n" + tg.format_score_alert(job, breakdown))
+    return text, tg.job_keyboard(TEST_JOB_ID, email=tg._post_has_email(job, TEST_JOB_ID))
+
+
+def send_test_card() -> int:
+    import telegram_notify as tg
+
+    text, markup = test_card()
+    ok = tg.send_message(_env("TELEGRAM_BOT_TOKEN"), _env("TELEGRAM_CHAT_ID"), text,
+                         reply_markup=markup)
+    _log("test card sent" if ok else "test card NOT sent")
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
+    if "--test-card" in sys.argv:
+        sys.exit(send_test_card())
     sys.exit(run())
