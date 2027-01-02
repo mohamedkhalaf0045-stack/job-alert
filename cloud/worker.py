@@ -426,6 +426,10 @@ def main() -> None:
                         button_presses.respond(tg_token, cb, job_id, started, mode)
                         _log(f"Drive pack {'started' if started else 'NOT started'} job_id={job_id}")
 
+                elif data.startswith(button_presses.IMPROVER_PREFIXES):
+                    # Improver shortlist Approve / Skip (normally handled by the Fast Lane)
+                    button_presses.handle_improver(supabase_url, supabase_key, tg_token, [cb], _log)
+
                 elif data.startswith("analyze_"):
                     job_id  = data[len("analyze_"):]
                     tg.answer_callback_query(

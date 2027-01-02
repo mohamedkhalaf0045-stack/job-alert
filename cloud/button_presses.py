@@ -109,14 +109,42 @@ def respond(tg_token: str, cb: dict, job_id: str, started: bool, mode: str = "pa
         "Run 'Drive Pack' from the Actions tab with job id " + job_id + ".")
 
 
+IMPROVER_PREFIXES = ("impok_", "impno_")
+
+
+def handle_improver(supa_url: str, supa_key: str, tg_token: str, callbacks: list[dict],
+                    log=print) -> int:
+    """Approve / Skip presses on the daily Improver shortlist (improver.py).
+    Uses the same handled-ids list, so no press is applied twice."""
+    presses = [cb for cb in callbacks if cb["data"].startswith(IMPROVER_PREFIXES)]
+    if not presses:
+        return 0
+    handled = load_handled(supa_url, supa_key)
+    n = 0
+    for cb in presses:
+        if cb["callback_query_id"] in handled:
+            continue
+        handled.append(cb["callback_query_id"])
+        save_handled(supa_url, supa_key, handled)
+        try:
+            import improver
+            improver.handle_press(supa_url, supa_key, tg_token, cb)
+            n += 1
+            log(f"Improver button: {cb['data'][:6]} handled")
+        except Exception as exc:
+            log(f"Improver button failed: {type(exc).__name__}")
+    return n
+
+
 def handle_presses(supa_url: str, supa_key: str, tg_token: str, gh_token: str,
                    log=print) -> int:
     """Peek at pending updates and start a build for each new press.
     Returns the number of builds started."""
     if not (supa_url and supa_key and tg_token and gh_token):
         return 0
-    presses = [cb for cb in tg.extract_callbacks(tg.get_updates(tg_token, offset=0, limit=100))
-               if job_id_of(cb["data"])]
+    callbacks = tg.extract_callbacks(tg.get_updates(tg_token, offset=0, limit=100))
+    handle_improver(supa_url, supa_key, tg_token, callbacks, log)
+    presses = [cb for cb in callbacks if job_id_of(cb["data"])]
     if not presses:
         return 0
     handled = load_handled(supa_url, supa_key)

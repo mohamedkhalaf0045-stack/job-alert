@@ -1,0 +1,57 @@
+name: Improver
+
+# Daily scout for FREE ways to find jobs faster (UAE, Middle East, Europe):
+# tests the free sources in cloud/improver_catalog.json and searches GitHub for
+# job scraper repos, then sends up to 5 new ideas to Telegram with Approve /
+# Skip buttons. Approved ideas become GitHub issues (label improver) for a
+# build session; nothing is added to Job Alert by itself. Uses no AI tokens.
+# Off switch: bot_state setting_improver_enabled = 0. See cloud/improver.py.
+
+on:
+  schedule:
+    - cron: '37 5 * * *'     # 09:37 UAE time
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only log the shortlist (send nothing, save nothing)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: improver
+  cancel-in-progress: false
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write     # an issue per approved idea
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r cloud/requirements.txt
+
+      - name: Scout and send the shortlist
+        env:
+          SUPABASE_URL:       ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY:       ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID:   ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN:       ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN:            ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python cloud/improver.py --dry-run
+          else
+            python cloud/improver.py
+          fi

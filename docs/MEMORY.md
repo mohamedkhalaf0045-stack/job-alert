@@ -49,6 +49,7 @@ Last updated: 2027-01-02
 - `setting_llm_min_score` = 5 (owner was asked about raising to 6; unanswered).
 - `setting_alert_max_age_hours` = 24 (default).
 - `setting_posts_enabled` (default on) / `setting_posts_max_queries` (default 6): LinkedIn posts feature.
+- `setting_improver_enabled` (default on): daily Improver shortlist.
 
 ## Known issues / open items
 - **Proxy:** code reads `LINKEDIN_PROXY` (repo secret or variable; any common
@@ -196,6 +197,25 @@ Last updated: 2027-01-02
 - Owner actions to switch it on: (1) Serper.dev key as the `SERPER_API_KEY` repository secret;
   (2) update the Apps Script (new `JobFolders.gs`, run `authorize` for Gmail, Manage deployments ->
   New version; steps in `apps_script/README.md`).
+
+## Improver (daily scout for free job sources, built 2027-01-02)
+- Owner request (voice call, relayed): an agent that keeps finding free tools, repos and features
+  that find jobs faster and deeper (UAE, Middle East, Europe), checks each can really be added, and
+  sends a shortlist to approve. Free only, low AI tokens, nothing added without approval.
+- `cloud/improver.py` via `.github/workflows/improver.yml` (daily 05:37 UTC = 09:37 UAE; input
+  `dry_run`). Uses NO AI: (1) live test call to each free source in `cloud/improver_catalog.json`
+  (job APIs, public job pages, company career-site APIs like Greenhouse/Lever/Ashby/SmartRecruiters,
+  plus technique ideas such as Workday career sites and public Telegram channels), counting jobs and
+  IT jobs; (2) GitHub repo search (free API) ranked by stars, activity in the last 30/180 days,
+  permissive licence (GPL/none dropped), Python, sites and Gulf regions mentioned.
+  Known sources (`already_have`) and already shown ideas are left out (an unanswered one may return
+  after 14 days). Up to 5 ideas (max 3 per kind) go to Telegram with ✅/❌ buttons, plus a line of
+  jobs found per source in the last 24h.
+- Presses `impok_<key>` / `impno_<key>` are handled by `button_presses.handle_improver` (Fast Lane
+  peek, worker fallback; same handled-ids list). Approved ideas become GitHub issues labelled
+  `improver` on the next run; a build session implements them as separate switchable sources.
+  State in bot_state `improver_ideas`; off switch `setting_improver_enabled` = 0. Add sources to the
+  catalog JSON (stable ids). Webhook mode (not used now) would not see these presses.
 
 ## Planned work (not started)
 Code cleanup plan (owner asked for plan first): stage 0 inventory → 1 tidy root
@@ -398,3 +418,4 @@ Open questions to owner: PR per stage? Still use `linux/`, Railway (`railway.tom
 - 2027-01-01: Issue #146 closed: 1 manager title left alone (Xad IT Major Incident Manager Dubai 16h, late_pickup; 3 scans missed it, the 16:30 scan the hourly check started caught it; same LinkedIn-429 cause). Gap Monitor 09:15 cron skipped, dispatched at 12:21.
 - 2027-01-02: Issue #147 closed: 2 Dubai late pickups at 24.0h (Xad Infrastructure & Cloud Ops Engineer score 9, Talentmate IT Network Specialist score 7; fast keywords, Fast Lane running, 5 scans missed, the 00:06 scan caught them) got NO alert and no CV pack because the posting time was 24h old (`setting_alert_max_age_hours` 24). Proposed to owner: raise it to 48. Plus a non-target Quantum ERP sales job (3h scan_gap, score 1). Gap Monitor 02:15 cron skipped, dispatched at 03:20.
 - 2027-01-02: Owner asked (voice call, relayed) for LinkedIn post jobs with an Email button that drafts a Gmail email with a tailored CV; chose web search API, Apps Script drafts, reworded bullets with checks. Built (see LinkedIn posts section); waits on the `SERPER_API_KEY` secret and the Apps Script update. Tests: `test_linkedin_posts.py`.
+- 2027-01-02: Owner asked (voice call, relayed) for an "improver" agent finding free ways to get jobs earlier (UAE, Middle East, Europe), approval before anything is added. Built the daily Improver (no AI tokens; live source tests + GitHub search; Telegram shortlist with approve buttons; approved ideas become `improver` issues). Tests: `test_improver.py`.
